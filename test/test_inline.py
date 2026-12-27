@@ -6,13 +6,12 @@ import sys
 import cocotb
 from cocotb.triggers import ClockCycles, Timer
 from cocotbext.i2c import I2cMaster, I2cMemory
-from cocotbext.spi import SpiConfig, SpiMaster
 from cocotbext.uart import UartSink, UartSource
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Bench  # noqa: E402
 from recorder import Recorder  # noqa: E402
-from test_protocols import SpiDevice, bus  # noqa: E402
+from test_protocols import SpiDevice, bus, hexes  # noqa: E402
 
 
 def crc8(data):
@@ -42,28 +41,49 @@ READINGS = [[0x00, 0x00], [0xff, 0xff], [0x12, 0x34], [0x65, 0x4a], [0x80, 0x01]
 NEW = [0x12, 0x34]                          # what the example programs put in
 
 
+async def spi_frame(dut, words, hz, limit=None):
+    """SPI mode 0 frame with no pause between bytes (cocotbext's master pauses). limit: stop after so many bits."""
+    half, got = round(5e8 / hz, 1), 0
+    bits = "".join(f"{w:08b}" for w in words)[:limit]
+    dut.pin[6].ui.value = 0
+    for bit in bits:
+        dut.pin[5].ui.value = int(bit)
+        await Timer(half, unit="ns", round_mode="round")
+        dut.pin[4].ui.value = 1
+        got = got << 1 | int(dut.pin[1].uo.value)
+        await Timer(half, unit="ns", round_mode="round")
+        dut.pin[4].ui.value = 0
+    await Timer(half, unit="ns", round_mode="round")
+    dut.pin[6].ui.value = 1
+    await Timer(500, unit="ns")
+    return list(got.to_bytes(len(words), "big"))
+
+
 @cocotb.test()
-async def spi_sensor(dut):
+@cocotb.parametrize(hz=[1e6, 4e6])
+async def spi_sensor(dut, hz):
     b = Bench(dut)
     dut.pin[4].ui.value = 0
     dut.pin[6].ui.value = 1
     await b.start("inline_spi_sensor")
     lines = dict(sclk=dut.pin[4].ui, mosi=dut.pin[5].ui, cs=dut.pin[6].ui)
-    master = SpiMaster(bus(dut, miso=dut.pin[1].uo, **lines), SpiConfig(sclk_freq=2e6, frame_spacing_ns=2000))
     await ClockCycles(dut.clk, 100)
+    rec = Recorder(dut, clk=lines["sclk"], miso=dut.pin[1].uo, cs=lines["cs"])
     sensor = SpiDevice(bus(dut, miso=dut.pin[3].ui, **lines), 0, [0] * 4)
     await ClockCycles(dut.clk, 10)
 
     async def read(command, answer):
         sensor.replies = answer
-        await master.write([command, 0, 0, 0], burst=True)
-        return list(await master.read(4))
+        return await spi_frame(dut, [command, 0, 0, 0], hz)
+    want = []
     for old in READINGS:
         frame = [0x5a] + old + [crc8(old)]
         assert await read(0xe3, frame) == [0x5a] + NEW + [crc8(NEW)]
         assert await read(0xe5, frame) == frame, "another command must pass unchanged"
         got = await read(0xe3, frame[:3] + [frame[3] ^ 0x10])
         assert got[3] == crc8(NEW) ^ 0x10, "an upstream error must stay visible"
+        want += [0x5a] + NEW + [crc8(NEW)] + frame + got
+    assert rec.decode("spi", "miso-data", clk="clk", miso="miso", cs="cs") == hexes(want)
 
 
 @cocotb.test()

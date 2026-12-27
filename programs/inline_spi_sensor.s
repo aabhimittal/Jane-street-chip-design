@@ -11,9 +11,9 @@
 .in a=ui3 b=ui4 e=flag1         ; flag high: not our frame. Also ends an edit when CS rises early
 .pin uo1=d
 frame:  wait high e
-        wait low e
-        load crc zeros
+        load crc zeros          ; everything ready before the command is known
         load sr HIGH
+        wait low e
         bit  8 shift feed=delta
         load sr LOW
         bit  8 shift feed=delta
@@ -28,7 +28,6 @@ idle:   set  fl=1
         wait high e
         wait low e
         bit  8 one samp
-        jmp  to idle
         match sr COMMAND
         jmp  !eq idle
         set  fl=0
