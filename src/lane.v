@@ -74,6 +74,8 @@ module lane (
 
   // Open-drain sharing: while the peer lane holds our line low, and until it has
   // read high again (or stayed low for 63 clocks: someone else holds it), see a 1.
+  // a_pin is two clocks old, so for 4 clocks a high may be from before the peer pulled;
+  // believing it lets the peer's own low through and the two directions oscillate.
   reg       mute;
   reg [5:0] mcnt;
   always @(posedge clk)
@@ -85,7 +87,7 @@ module lane (
       mcnt <= 6'd0;
     end else begin
       mcnt <= mcnt + 6'd1;
-      if (a_pin || &mcnt) mute <= 1'b0;
+      if ((a_pin && |mcnt[5:2]) || &mcnt) mute <= 1'b0;
     end
   wire a = a_pin | mute | (od & peer_low);
 

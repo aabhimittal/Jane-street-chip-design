@@ -40,19 +40,20 @@ module tb ();
       .rst_n  (rst_n)     // not reset
   );
 
-  // One scalar net per pin, so that device models can attach to it. dev: 1 releases a uio wire.
+  // One scalar net per pin, so that device models can attach to it. dev, dev2: two devices, 1 releases a uio wire.
   assign ui_in[2:0] = ui_drv[2:0];
   genvar p;
   generate
     for (p = 0; p < 8; p = p + 1) begin : pin
-      reg   ui, dev;
+      reg   ui, dev, dev2;
       wire  uo = uo_out[p];
       tri1  io;
       assign io = uio_oe[p] ? uio_out[p] : 1'bz;
       assign io = dev ? 1'bz : 1'b0;
+      assign io = dev2 ? 1'bz : 1'b0;
       assign uio_in[p] = board ? io : uio_drv[p];
       if (p > 2) assign ui_in[p] = board ? ui : ui_drv[p];
-      initial {ui, dev} = 2'b11;
+      initial {ui, dev, dev2} = 3'b111;
     end
   endgenerate
 

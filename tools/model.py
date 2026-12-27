@@ -82,7 +82,7 @@ class Lane:
         elif peer_low:
             self.mute, self.mcount = 1, 0
         else:
-            if pin or self.mcount == 63:
+            if (pin and self.mcount >= 4) or self.mcount == 63:
                 self.mute = 0
             self.mcount = self.mcount + 1 & 63
         can_push, can_pull = len(self.to_host) < 4, len(self.to_lane) > 0

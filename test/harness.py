@@ -2,12 +2,14 @@
 """Drives the chip through its pins: clock, host SPI, program loading."""
 import pathlib
 import re
+import sys
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge
 
-import asm
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "tools"))
+import asm  # noqa: E402
 
 PROGRAMS = pathlib.Path(__file__).parent.parent / "programs"
 HALF_SCK = 4                        # host SPI at clk/8

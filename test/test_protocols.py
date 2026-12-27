@@ -11,7 +11,6 @@ from cocotbext.i2c import I2cMaster, I2cMemory
 from cocotbext.spi import SpiBus, SpiConfig, SpiMaster, SpiSlaveBase
 from cocotbext.uart import UartSink, UartSource
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Bench  # noqa: E402
 from recorder import Recorder  # noqa: E402
