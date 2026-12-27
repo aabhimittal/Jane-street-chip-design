@@ -9,6 +9,7 @@ Needs Icarus Verilog, `sigrok-cli` and `pip install -r requirements.txt`. Run wi
 | `test_inline.py` | The chip inside a live SPI, I2C and Modbus link: one reading changes, the checksum stays valid, everything else passes unchanged, and an upstream error stays visible |
 | `test_debug.py` | JTAG and SWD adapters against small target models |
 | `test_can.py` | CAN node: sending, receiving with a clock error, losing arbitration |
+| `test_usb.py` | Low-speed USB endpoint: reports, NAK, lost handshake, host clock off by 1.5% either way |
 
 Run one group with `COCOTB_TEST_FILTER=i2c make`. `GATES=yes` runs on the netlist from a layout run, copied to
 `gate_level_netlist.v`; the register comparison is skipped there.

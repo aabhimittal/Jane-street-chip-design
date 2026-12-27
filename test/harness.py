@@ -24,6 +24,9 @@ class Bench:
         self.ui = self.uio = 0
         self.port = Lock()          # tests may send and receive at the same time
         dut.board.value = 0
+        for p in range(8):          # idle lines, whatever the test before this one left behind
+            for name in ("ui", "dev", "dev2", "pull"):
+                getattr(dut.pin[p], name).value = 1
         cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
 
     def pins(self, ui=None, uio=None):

@@ -156,4 +156,8 @@ module tt_um_aabhimittal_splice (
   endgenerate
 
   wire _unused = &{1'b0, ena, haddr};
+
+`ifdef FORMAL
+`include "top_props.vh"
+`endif
 endmodule

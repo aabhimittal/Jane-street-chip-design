@@ -158,3 +158,22 @@ async def modbus(dut):
     good = [1, 4, 2, 0xab, 0xcd]
     assert await send(frame + crc16(frame)) == good + crc16(good)
     assert rec.decode("uart:rx=rx:baudrate=1000000,modbus", "sc-crc") == ["CRC correct"] * 10
+
+
+@cocotb.test()
+async def modbus_attach(dut):
+    """Started while a character is on the line: that frame may arrive damaged, the next one must not."""
+    b = Bench(dut)
+    dut.pin[3].ui.value = 0
+    await b.start("inline_modbus", BAUD=1_000_000)
+    await b.put(0, NEW)
+    meter, ctl = (kind(pin, baud=1_000_000, bits=8) for kind, pin in
+                  ((UartSource, dut.pin[3].ui), (UartSink, dut.pin[1].uo)))
+    good = [1, 4, 2] + NEW
+    for n in range(2):
+        frame = [1, 4, 2] + READINGS[n]
+        await meter.write(bytes(frame + crc16(frame)))
+        await meter.wait()
+        await Timer(50, unit="us")
+        got = list(ctl.read_nowait())
+    assert got == good + crc16(good)

@@ -46,14 +46,16 @@ module tb ();
   generate
     for (p = 0; p < 8; p = p + 1) begin : pin
       reg   ui, dev, dev2;
+      reg   pull;               // level of the resistor on a uio wire
       wire  uo = uo_out[p];
-      tri1  io;
+      wire  io;
+      assign (pull1, pull0) io = pull;
       assign io = uio_oe[p] ? uio_out[p] : 1'bz;
       assign io = dev ? 1'bz : 1'b0;
       assign io = dev2 ? 1'bz : 1'b0;
       assign uio_in[p] = board ? io : uio_drv[p];
       if (p > 2) assign ui_in[p] = board ? ui : ui_drv[p];
-      initial {ui, dev, dev2} = 3'b111;
+      initial {ui, dev, dev2, pull} = 4'b1111;
     end
   endgenerate
 

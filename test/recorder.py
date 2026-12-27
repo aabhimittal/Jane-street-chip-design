@@ -31,6 +31,7 @@ class Recorder:
             out = subprocess.run(
                 [SIGROK, "-I", f"binary:numchannels={len(self.names)}:samplerate=60000000", "-i", f.name, "-C", chans,
                  "-P", decoder + "".join(f":{k}={v}" for k, v in options.items()),
-                 "-A", f"{decoder.split(',')[-1]}={annotation}"],
-                capture_output=True, text=True, check=True, timeout=120)
+                 "-A", f"{decoder.split(',')[-1].split(':')[0]}={annotation}"],
+                capture_output=True, text=True, timeout=120)
+        assert out.returncode == 0, out.stderr
         return [line.split(": ", 1)[1] for line in out.stdout.splitlines()]

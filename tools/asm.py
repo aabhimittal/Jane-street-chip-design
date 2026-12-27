@@ -182,8 +182,8 @@ class Program:
                 else:
                     raise AsmError(f"unknown option '{f}'")
             return v
-        if op == "delay":                                      # delay <cells>
-            return 0x1180 | num(a[0], 1, 63, env)
+        if op == "delay":                                      # delay <cells>, 0: to the end of this one
+            return 0x1180 | num(a[0], 0, 63, env)
         if op == "set":                                        # set d=1 oe=0 clear pass
             v = 0x2000
             for f in a:

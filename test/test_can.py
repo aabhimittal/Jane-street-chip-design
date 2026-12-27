@@ -76,7 +76,7 @@ FRAMES = [(0x123, [0xde, 0xad, 0xbe, 0xef]), (0x000, [0] * 8), (0x7ef, []), (0x5
 
 def seen(rec):
     options = dict(can_rx="rx", nominal_bitrate=500000, sample_point=75)
-    assert rec.decode("can", "warning", **options) == []
+    assert rec.decode("can", "warnings", **options) == []
     ids = [int(t.split("(")[1].rstrip(")"), 16) for t in rec.decode("can", "id", **options)]
     data = [int(t.split("0x")[1], 16) for t in rec.decode("can", "data", **options)]
     return ids, data

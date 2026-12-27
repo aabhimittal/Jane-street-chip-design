@@ -51,7 +51,7 @@ module lane (
   wire        ret_m  = cfg[42];     // output changes at SAMPLE (inline, self-timed lines)
   wire        lsb    = cfg[43];
   wire        nrzi   = cfg[44];
-  wire        rs     = cfg[45];     // input edges restart the cell
+  wire        rs     = cfg[45];     // input edges restart the cell, except while oe is on: that is our own echo, 3 clocks late
   wire        rs_f   = cfg[46];     //   ... falling edges only
   wire        od     = cfg[47];     // shared open-drain line: ignore lows the peer lane causes
   wire        crcinv = cfg[48];
@@ -106,6 +106,7 @@ module lane (
   reg        rl, pa;                // last bit of the run; last sampled line level (NRZI)
   reg [4:0]  hc;                    // clocks until a held-back d changes
   reg        dn;                    //   ... to this value
+  reg        tail;                  // only the closing stuff cell is left
   reg        joined, own, stuffc;   // BIT is inside a cell; cell belongs to a BIT; stuff cell
 
   localparam PARK = 2'd0, H1 = 2'd1, HW = 2'd2, H2 = 2'd3;
@@ -134,7 +135,7 @@ module lane (
   wire       f_rel  = ir[1];
 
   // ------------------------------------------------------------- cell engine
-  wire edge_a  = rs & (a ^ a1) & (~rs_f | a1);
+  wire edge_a  = rs & ~oe & (a ^ a1) & (~rs_f | a1);
   wire t0      = (tm == 12'd0);
   wire cellend = ((cs == H2) & t0) | (edge_a & (cs == H2 || cs == PARK));
   wire half    = (cs == H1) & t0 & ~edge_a;
@@ -151,7 +152,12 @@ module lane (
   wire       sro  = lsb ? sr[0] : sr[7];
   wire       o    = (xin & in) ^ ob;
   wire       stuff_now = (st5 & (rn == 3'd5)) | (st6 & (rn == 3'd6));
-  wire       last = samp & ~stuffc & (bi + 5'd1 == bn);
+  wire [2:0] rn_nx = (!f_stf && !stuffc)  ? 3'd0 :
+                     (st6 & ~in)          ? 3'd0 :
+                     (stuffc || in != rl) ? 3'd1 : rn + 3'd1;
+  wire       due  = f_stf & ((st5 & (rn_nx == 3'd5)) | (st6 & (rn_nx == 3'd6)));
+  wire       full = samp & ~stuffc & (bi + 5'd1 == bn);
+  wire       last = (full & ~due) | (samp & stuffc & tail);   // a stuff bit it causes belongs to the BIT
 
   reg nxin, nob;
   always @* begin
@@ -204,7 +210,8 @@ module lane (
       3'd3: whit = wv & ~wv1;
       default: whit = wv ^ wv1;
     endcase
-  wire wexp  = idle_run & cellend & ~own & (wc + 6'd1 == ir[5:0]);
+  wire wexp  = (idle_run & cellend & ~own & (wc + 6'd1 == ir[5:0])) |
+               ((ir[8:7] == 2'd3) & (ir[5:0] == 6'd0) & (cellend | cs == PARK));  // to the end of this cell
   wire wdone = is_wait & (whit | wexp);
 
   // --------------------------------------------------------- moves and branches
@@ -288,7 +295,7 @@ module lane (
       eq <= 1'b0;  ne <= 1'b0;  to <= 1'b0;
       xin <= 1'b1; ob <= 1'b0;
       bi <= 5'd0;  wc <= 6'd0;  rn <= 3'd0;  rl <= 1'b0;  pa <= 1'b1;
-      joined <= 1'b0; own <= 1'b0; stuffc <= 1'b0;
+      joined <= 1'b0; own <= 1'b0; stuffc <= 1'b0; tail <= 1'b0;
       hc <= 5'd0;  dn <= 1'b1;
       cs <= PARK;  tm <= 12'd0;
       c <= rst_n & c0;  x <= 1'b1;  oe <= rst_n & oe0;  fl <= 1'b0;
@@ -346,6 +353,7 @@ module lane (
       if (is_bit & done) to <= abort;
       if (abort) begin
         joined <= 1'b0;
+        tail   <= 1'b0;
         xin <= 1'b1;
         ob  <= 1'b0;
       end
@@ -379,11 +387,10 @@ module lane (
           if (diff) c <= ~lv_samp;
         end else if (manch & ~wire_m) d <= o;
         rl <= in;
-        rn <= (!f_stf && !stuffc)    ? 3'd0 :
-              (st6 & ~in)            ? 3'd0 :
-              (stuffc || in != rl)   ? 3'd1 : rn + 3'd1;
+        rn <= rn_nx;
+        tail <= full & due;
         if (!stuffc) begin
-          if (!last) bi <= bi + 5'd1;
+          if (!full) bi <= bi + 5'd1;
           if (f_chk && in != o) ne <= 1'b1;
           if (f_samp || act == 3'd4 || act == 3'd5)
             sr <= lsb ? {f_samp & in, sr[7:1]} : {sr[6:0], f_samp & in};
@@ -422,4 +429,8 @@ module lane (
     end
 
   wire _unused = &{1'b0, cfg[63:59], ir[0]};
+
+`ifdef FORMAL
+`include "lane_props.vh"
+`endif
 endmodule

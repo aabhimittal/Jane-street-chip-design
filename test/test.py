@@ -42,6 +42,8 @@ class Rand:
         k = r.random()
         if k < 0.5:
             return 0x8000 | r.randrange(1, 9) << 10 | r.getrandbits(10)
+        if k < 0.52:
+            return 0x1180 | r.randrange(5) << 9         # delay 0
         if k < 0.62:                                    # waits always time out
             return 0x1000 | r.randrange(5) << 9 | r.randrange(4) << 7 | r.getrandbits(1) << 6 | r.randrange(1, 4)
         if k < 0.72:

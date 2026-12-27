@@ -40,7 +40,7 @@ class Lane:
         self.run, self.runlvl, self.level = 0, 0, 1
         self.inbit = False                      # a BIT has driven and not yet sampled
         self.owned = False                      # the running cell was used by a BIT
-        self.stuffing = False
+        self.stuffing = self.tail = False
         self.late = None                        # [clocks left, level] of a held-back data change
         self.cell, self.left = "park", 0        # park, first, stretch, second
         self.c, self.x, self.oe, self.fl = self.c0, 1, self.oe0, 0
@@ -108,7 +108,7 @@ class Lane:
         wire_d = self.out(a)                    # wire mode: the edit in force before this clock
 
         # What the cell timer does by itself this clock
-        moved = self.resync and a != a1 and (a1 or not self.fallsync)
+        moved = self.resync and not self.oe and a != a1 and (a1 or not self.fallsync)
         ends = (self.cell == "second" and self.left == 0) or (moved and self.cell in ("second", "park"))
         halfway = self.cell == "first" and self.left == 0 and not moved
         released = self.stretch and self.cell == "stretch" and (b != self.lvl1 or not self.inbit)
@@ -143,7 +143,7 @@ class Lane:
             self.cell = "second"
         elif self.cell == "second" and not ends:
             self.left -= 1
-        expired = False
+        expired = op == 1 and ir & 0x1bf == 0x180 and (ends or self.cell == "park")
         if ends:
             self.cell, self.owned = "park", False
             if self.gen and was_owned and self.ret:
@@ -158,7 +158,7 @@ class Lane:
         if isbit:
             done = self.bit(ir, a, level_in, drives, samples, was, ends)
             if cut:
-                done, self.inbit, self.edit = True, False, (1, 0)
+                done, self.inbit, self.tail, self.edit = True, False, False, (1, 0)
             if done:
                 self.to = int(bool(cut))
         elif op == 1:
@@ -237,9 +237,13 @@ class Lane:
             else:
                 self.run = 1 if self.stuffing or inp != self.runlvl else self.run + 1 & 7
             self.runlvl = inp
-            if not self.stuffing:
+            due = ir >> 2 & 1 and ((self.can and self.run == 5) or (self.usb and self.run == 6))
+            if self.stuffing:
+                done, self.tail = self.tail, False
+            else:
                 self.bits += 1
-                done = self.bits % 32 == ir >> 10 & 31
+                full = self.bits % 32 == ir >> 10 & 31
+                done, self.tail = full and not due, bool(full and due)
                 act, keep, feed = ir >> 7 & 7, ir >> 6 & 1, ir >> 4 & 3
                 if ir >> 3 & 1 and v != inp:
                     self.ne = 1

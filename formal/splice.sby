@@ -1,0 +1,46 @@
+# Proofs for the Splice chip: sby -f splice.sby. SPDX-License-Identifier: Apache-2.0
+[tasks]
+wire    # an unedited lane is a fixed delay
+crc     # an edited checksum is valid exactly when the incoming one was
+crccover # and frames that end valid with a wanted byte exist, so the proof is not empty
+pair    # two opposed open-drain lanes always let go
+drain   # an open-drain pin is never driven high
+
+[options]
+wire: mode prove
+wire: depth 4
+crc: mode prove
+crc: depth 3
+crccover: mode cover
+crccover: depth 60
+pair: mode prove
+pair: depth 10
+drain: mode prove
+drain: depth 2
+
+[engines]
+smtbmc yices
+
+[script]
+wire: read -formal -DPROVE_WIRE lane.v
+crc: read -formal -DPROVE_CRC lane.v
+crccover: read -formal -DPROVE_CRC lane.v
+pair: read -formal lane.v pair.v
+drain: read -formal lane.v fifo4.v host_spi.v sram_bb.v project.v
+wire: prep -top lane
+crc: prep -top lane
+crccover: prep -top lane
+pair: prep -flatten -top pair
+drain: prep -flatten -top tt_um_aabhimittal_splice
+drain: async2sync
+drain: cutpoint -blackbox
+
+[files]
+../src/lane.v
+../src/fifo4.v
+../src/host_spi.v
+../src/sram_bb.v
+../src/project.v
+lane_props.vh
+top_props.vh
+pair.v
