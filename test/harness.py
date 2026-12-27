@@ -6,7 +6,7 @@ import sys
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge
+from cocotb.triggers import FallingEdge, Lock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "tools"))
 import asm  # noqa: E402
@@ -22,6 +22,7 @@ class Bench:
         self.dut = dut
         self.host = 0b010           # mosi, cs_n, sck
         self.ui = self.uio = 0
+        self.port = Lock()          # tests may send and receive at the same time
         dut.board.value = 0
         cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
 
@@ -53,19 +54,20 @@ class Bench:
 
     async def xfer(self, words):
         """One host SPI frame; returns the words read back."""
-        out = []
-        await self._sck(0b000)
-        for w in words:
-            got = 0
-            for i in range(15, -1, -1):
-                bit = (w >> i & 1) << 2
-                await self._sck(bit)
-                got = got << 1 | int(self.dut.uo_out.value) & 1
-                await self._sck(bit | 1)
-            out.append(got)
-        await self._sck(0b000)
-        await self._sck(0b010)
-        return out
+        async with self.port:
+            out = []
+            await self._sck(0b000)
+            for w in words:
+                got = 0
+                for i in range(15, -1, -1):
+                    bit = (w >> i & 1) << 2
+                    await self._sck(bit)
+                    got = got << 1 | int(self.dut.uo_out.value) & 1
+                    await self._sck(bit | 1)
+                out.append(got)
+            await self._sck(0b000)
+            await self._sck(0b010)
+            return out
 
     async def write(self, space, lane, addr, words):
         await self.xfer([asm.header(1, space, lane, addr)] + list(words))
@@ -75,10 +77,11 @@ class Bench:
 
     async def put(self, lane, data):
         """Host to lane, waiting while its FIFO is full."""
-        for byte in data:
-            while (await self.read(asm.FIFO, lane, 0x80))[0] >> 11 & 7 >= 4:
-                pass
-            await self.write(asm.FIFO, lane, 0, [byte])
+        while data:
+            room = 4 - ((await self.read(asm.FIFO, lane, 0x80))[0] >> 11 & 7)
+            if room:
+                await self.write(asm.FIFO, lane, 0, data[:room])
+                data = data[room:]
 
     async def get(self, lane, n, tries=300):
         """n bytes from a lane."""

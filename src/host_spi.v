@@ -18,7 +18,7 @@ module host_spi (
     input  wire        mosi_i,
     output reg         miso,
 
-    output reg         wr,          // one clock: write wdata to {space, lane, addr}
+    output reg         wr,          // one clock: write wdata to {space, lane, addr}, steady one clock longer
     output reg         rd,          // one clock: start reading {space, lane, addr}
     output reg         pop,         // one clock: the word at a FIFO's head was sent out
     output reg  [2:0]  space,
@@ -29,7 +29,7 @@ module host_spi (
 );
   reg [2:0]  sck;
   reg [1:0]  cs_n, mosi;
-  reg        head, write, inc, rd1;
+  reg        head, write, inc, inc1, rd1;
   reg        full;                // the word being sent holds a FIFO byte
   reg [3:0]  n;
   reg [14:0] sh;
@@ -41,7 +41,7 @@ module host_spi (
   always @(posedge clk)
     if (!rst_n) begin
       sck <= 3'd0; cs_n <= 2'b11; mosi <= 2'd0;
-      head <= 1'b1; write <= 1'b0; inc <= 1'b0; rd1 <= 1'b0; full <= 1'b0;
+      head <= 1'b1; write <= 1'b0; inc <= 1'b0; inc1 <= 1'b0; rd1 <= 1'b0; full <= 1'b0;
       n <= 4'd0; sh <= 15'd0; tx <= 16'd0; miso <= 1'b0;
       wr <= 1'b0; rd <= 1'b0; pop <= 1'b0;
       space <= 3'd0; lane <= 4'd0; addr <= 8'd0; wdata <= 16'd0;
@@ -49,8 +49,9 @@ module host_spi (
       sck  <= {sck[1:0], sck_i};
       cs_n <= {cs_n[0], cs_n_i};
       mosi <= {mosi[0], mosi_i};
-      wr <= 1'b0; rd <= inc & ~write; pop <= 1'b0; inc <= 1'b0; rd1 <= rd;
-      if (inc) addr <= addr + 8'd1;
+      wr <= 1'b0; rd <= inc & ~write; pop <= 1'b0; inc <= 1'b0; inc1 <= inc; rd1 <= rd;
+      // After a write the address moves one clock late: the config latches need it still while wr is high.
+      if (write ? inc1 : inc) addr <= addr + 8'd1;
       if (rd1) {full, tx} <= {rdata[15], rdata};
       if (cs_n[1]) begin
         head <= 1'b1;

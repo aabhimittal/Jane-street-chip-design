@@ -68,18 +68,21 @@ module tt_um_aabhimittal_splice (
   wire [7:0]  oe, fl;
   wire [15:0] lane_rd [0:NL-1];
 
-  genvar i;
+  genvar i, j;
   generate
     for (i = 0; i < 8; i = i + 1) begin : lanes
       if (i < NL) begin : g
+        // Lane configuration in latches, to save area and wires. wr comes straight from a flop and
+        // everything it is combined with is steady around it, so the enables cannot glitch.
+        // Not reset: no output is routed to a lane until the host has loaded it.
         reg  [95:0] cfg;
         wire        me = (hlane == i[3:0]);
-        integer j;
-        always @(posedge clk)
-          if (!rst_n) cfg <= 96'd0;
-          else if (wr && me && space == 3'd1)
-            for (j = 0; j < 6; j = j + 1)
-              if (haddr[2:0] == j[2:0]) cfg[16*j+:16] <= wdata;
+        for (j = 0; j < 6; j = j + 1) begin : w
+          wire open = wr & me & (space == 3'd1) & (haddr[2:0] == j[2:0]);
+          /* verilator lint_off LATCH */
+          always @* if (open) cfg[16*j+:16] = wdata;
+          /* verilator lint_on LATCH */
+        end
 
         wire [15:0] ir;
         wire [7:0]  pc, st, h2l, l2h, pushd;
