@@ -12,7 +12,11 @@ Everything happens in bit cells. A cell has two events:
 
 Cells come from the lane's own timer (`.rate`, `.half`) or from the levels of a clock pin (`.cfg ext`). A timer cell
 starts when a `bit` needs one and cells follow each other without a gap as long as the next `bit` is ready in time.
-Every instruction takes two clocks; `bit`, `wait` and FIFO moves then take as long as they need.
+Every instruction takes two clocks; `bit`, `wait` and FIFO moves then take as long as they need. After `wait ... align`
+the next `bit` has to start within the first half of the cell.
+
+Inputs reach the lane two to three clocks after the pin. A lane that generates the clock and reads an answer therefore
+needs it on the pin about 50 ns before SAMPLE.
 
 ## The one rule
 
@@ -59,7 +63,7 @@ is high. An instruction that ended early sets `to` and leaves the edit off; a co
 | `set d=, c=, x=, oe=, fl= [clear] [pass]` | sets outputs. `clear` clears `ne`, `to` and the stuffing count, `pass` ends an edit |
 | `load sr\|x\|y\|fifo n`, `load crc ones\|zeros` | loads a constant |
 | `add sr\|x\|y n` | adds a constant |
-| `mov`, `add`, `xor`, `and` *dst src* `[nb]` | between `sr`, `x`, `y`, `fifo` and `crc` (as a source: its top byte). Waits for the FIFO; with `nb` it does not wait but sets `to` if nothing moved |
+| `mov`, `add`, `xor`, `and` *dst src* `[nb]` | between `sr`, `x`, `y`, `fifo` and `crc` (as a source: its top byte; shorter checksums sit at its top, a single parity bit reads as 0x80). Waits for the FIFO; with `nb` it does not wait but sets `to` if nothing moved |
 | `match sr\|x\|y [>=] n [and]` | sets `eq` to the result; with `and` only if it was already set |
 | `jmp [cond] label` | `eq ne to a b e`, each also with `!` except `to`; `x--` and `y--` jump and count down unless zero; `empty` and `full` test the FIFOs |
 | `call label`, `ret` | one level deep |
@@ -113,8 +117,29 @@ Actions are numbered as in the table above: pass flip zero one shift xshift crc 
 | `gate`, `startstop` | 56, 57 | what ends a `bit` early |
 | `hold` | 58 | `d` changes 20 clocks after DRIVE (I2C data hold time) |
 
-The assembler refuses settings that exclude each other, `feed=delta` outside an inline lane, and edits on an inline
-lane with bit stuffing: they could change the number of stuff bits, and an inline lane cannot make a frame longer.
+While a lane is stopped a `wire` lane keeps passing its input on, but a `retimed` lane drives `d0`, which blocks the
+line. `resync` cannot receive `manch`: the edge between two equal bits would restart the cell.
+
+The assembler refuses settings given twice or excluding each other, `feed=delta` outside an inline lane, and edits on
+an inline lane with bit stuffing: they could change the number of stuff bits, and an inline lane cannot make a frame
+longer.
+
+## Joining the halves of a cut open-drain line
+
+On a line like I2C's SDA both sides may pull low, so two lanes work back to back, one per direction, each with
+`.cfg wire opendrain`. When one lane pulls its side low, the other sees that low too and must not send it back. It
+ignores its input until the line has read high again. If the line stays low for the first `.half` time, a device must
+be holding it, and the low is passed on.
+
+That time has to fit the bus, with rise the time a released line takes to read high:
+
+- at least rise + 3 clocks, or the lanes answer each other's lows for ever. `formal/pair.v` proves the rule and that
+  one clock less breaks it;
+- as short as that allows, because an acknowledge directly after a 0 from the other side arrives this much later.
+
+Each half rises on its own, so a released bit needs two rise times plus 70 ns to get through. All of it has to fit into
+the low time of the clock: at 400 kHz keep the rise of each half below about 250 ns. Slow edges that bounce around the
+input threshold are not filtered.
 
 ## Editing a frame and keeping its checksum valid
 
@@ -125,21 +150,24 @@ lane with bit stuffing: they could change the number of stuff bits, and an inlin
 
 The register then holds the checksum of the change, whatever start value or final inversion the protocol uses. A frame
 that arrived with a bad checksum also leaves with a bad one, so real line errors stay visible. `formal/` proves this
-for every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding.
+for every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding. Start,
+stop and acknowledge bits that the checksum does not cover pass without `feed`.
 
 A lane cannot change a bit it has to read first: rules match what has passed and edit what follows.
 
 ## Host port
 
 SPI mode 0, chip select active low, 16-bit words, most significant bit first, SCK at most one eighth of the clock.
-The first word is `write[15] space[14:12] lane[11:8] address[7:0]`; data words follow and the address counts up.
+The first word is `write[15] space[14:12] lane[11:8] address[7:0]`; data words follow and the address counts up,
+except in FIFOs. Answers appear on `uo0` two to three clocks after SCK falls, so at one eighth the host has about one
+clock to read them; use a tenth if its timing is not known.
 
 | Space | Content |
 |---|---|
 | 0 | program memory. Only while the lane is stopped |
 | 1 | lane configuration, six words, least significant first: t1-1, input a \| t2-1, input b \| input e, flags \| flags \| polynomial high \| low |
 | 2 | pin routing: five words of three selectors of 5 bits, `lane[4:2] signal[1:0]`, for uo1 to uo7 and uio0 to uio7; then two mode bits per uio pin: input, driven, `oe`, open drain |
-| 3 | FIFOs, four bytes each way. Write: a byte for the lane. Read: `byte valid[15] bytes to lane[13:11] bytes to host[10:8] byte[7:0]`. Reading takes the byte out, except from address 0x80 up |
+| 3 | FIFOs, four bytes each way. Write: a byte for the lane. Read: `byte valid[15] bytes to lane[13:11] bytes to host[10:8] byte[7:0]`. Reading takes the byte out, except from address 0x80 up. A byte written to a full FIFO is lost; only reset empties them |
 | 4 | write: one run bit per lane. Read: `halted 0 own joined oe eq ne to` and the program counter |
 
 `python3 tools/asm.py programs/uart.s` prints these words for a program.
@@ -149,3 +177,5 @@ The first word is `write[15] space[14:12] lane[11:8] address[7:0]`; data words f
 - An inline lane adds three clocks (50 ns) plus the pads. An SPI controller has to allow for that when it samples.
 - Attached in the middle of a UART frame, the lane may damage that one frame.
 - Rules act on whole bits and never change the length of a frame.
+- With `ext` a `bit` waits for the clock without limit. If a clock can stop in the middle of a frame, put a
+  `wait ... to=` before each bit.

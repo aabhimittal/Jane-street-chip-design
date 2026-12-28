@@ -3,7 +3,7 @@
 ; To the host: 1 if the address was acknowledged (0: not, and nothing more), then the bytes read.
 .lane 0
 .cfg gen stretch ret c0 d0 hold
-.rate 400000
+.rate 400000 54                 ; clock low for 1.35 us; the standard asks for 1.3
 .in a=uio0 b=uio1
 .pin uio0=d:od uio1=c:od
 idle:   mov  x fifo             ; address
@@ -42,5 +42,11 @@ read:   bit  8 one samp
 last:   bit  1 one
         jmp  stop
 nobody: load fifo 0
-        mov  x sr               ; drop the bytes of a refused write
+        mov  sr x
+        load x 1
+        and  sr x
+        match sr 1
+        jmp  eq stop
+drop:   mov  sr fifo            ; the bytes of a refused write
+        jmp  y-- drop
         jmp  stop

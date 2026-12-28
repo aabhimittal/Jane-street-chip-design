@@ -36,6 +36,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Install sigrok, which reads the pins in our tests
+        run: sudo apt-get update && sudo apt-get install -y sigrok-cli
+
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 

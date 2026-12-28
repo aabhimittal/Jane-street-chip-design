@@ -1,4 +1,4 @@
-"""Cycle-accurate reference model of Splice, written from docs/isa.md rather than from the RTL.
+"""Cycle-accurate reference model of Splice, a second description of the chip that shares no code with the RTL.
 
 chip.step(...) is one rising clock edge. Pin outputs are attributes of the state after it.
 """
@@ -82,9 +82,9 @@ class Lane:
         elif peer_low:
             self.mute, self.mcount = 1, 0
         else:
-            if (pin and self.mcount >= 4) or self.mcount == 63:
+            if self.mcount >= 4 and (pin or self.mcount >= self.t[0]):
                 self.mute = 0
-            self.mcount = self.mcount + 1 & 63
+            self.mcount = self.mcount + 1 & 0xfff
         can_push, can_pull = len(self.to_host) < 4, len(self.to_lane) > 0
         pushes, pulls = [], 0
         if run:

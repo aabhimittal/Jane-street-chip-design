@@ -72,22 +72,23 @@ module lane (
   wire b     = src[cfg[31:28]];
   wire e     = src[cfg[35:32]];
 
-  // Open-drain sharing: while the peer lane holds our line low, and until it has
-  // read high again (or stayed low for 63 clocks: someone else holds it), see a 1.
+  // Open-drain sharing: while the peer lane holds our line low, and until it has read high again, see a 1.
+  // If it stays low for t1+1 clocks, someone else holds it. The program sets t1: longer than the line takes to
+  // rise, or the lanes answer each other's lows for ever; shorter than the clock's low time, or a bit comes late.
   // a_pin is two clocks old, so for 4 clocks a high may be from before the peer pulled;
   // believing it lets the peer's own low through and the two directions oscillate.
-  reg       mute;
-  reg [5:0] mcnt;
+  reg        mute;
+  reg [11:0] mcnt;
   always @(posedge clk)
     if (!rst_n || !od) begin
       mute <= 1'b0;
-      mcnt <= 6'd0;
+      mcnt <= 12'd0;
     end else if (peer_low) begin
       mute <= 1'b1;
-      mcnt <= 6'd0;
+      mcnt <= 12'd0;
     end else begin
-      mcnt <= mcnt + 6'd1;
-      if ((a_pin && |mcnt[5:2]) || &mcnt) mute <= 1'b0;
+      mcnt <= mcnt + 12'd1;
+      if (|mcnt[11:2] & (a_pin | mcnt >= t1)) mute <= 1'b0;
     end
   wire a = a_pin | mute | (od & peer_low);
 

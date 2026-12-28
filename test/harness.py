@@ -27,6 +27,7 @@ class Bench:
         for p in range(8):          # idle lines, whatever the test before this one left behind
             for name in ("ui", "dev", "dev2", "pull"):
                 getattr(dut.pin[p], name).value = 1
+            dut.pin[p].lag.value = dut.pin[p].rise.value = 0
         cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
 
     def pins(self, ui=None, uio=None):

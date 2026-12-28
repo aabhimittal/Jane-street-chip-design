@@ -41,21 +41,28 @@ module tb ();
   );
 
   // One scalar net per pin, so that device models can attach to it. dev, dev2: two devices, 1 releases a uio wire.
+  // lag: ns until a device's output appears. rise: ns until a wire nobody pulls low any more reads high.
   assign ui_in[2:0] = ui_drv[2:0];
   genvar p;
   generate
     for (p = 0; p < 8; p = p + 1) begin : pin
       reg   ui, dev, dev2;
       reg   pull;               // level of the resistor on a uio wire
+      integer lag, rise;
+      wire  #(lag) late = dev;
+      wire  out = lag != 0 ? late : dev;
+      wire  low = (uio_oe[p] & ~uio_out[p]) | ~out | ~dev2;
+      wire  #(rise, 0) slow = ~low;
+      wire  up = rise != 0 ? slow : 1'b1;
       wire  uo = uo_out[p];
       wire  io;
-      assign (pull1, pull0) io = pull;
+      assign (pull1, pull0) io = pull & up;
       assign io = uio_oe[p] ? uio_out[p] : 1'bz;
-      assign io = dev ? 1'bz : 1'b0;
+      assign io = out ? 1'bz : 1'b0;
       assign io = dev2 ? 1'bz : 1'b0;
       assign uio_in[p] = board ? io : uio_drv[p];
       if (p > 2) assign ui_in[p] = board ? ui : ui_drv[p];
-      initial {ui, dev, dev2, pull} = 4'b1111;
+      initial {ui, dev, dev2, pull, lag, rise} = {4'b1111, 64'd0};
     end
   endgenerate
 

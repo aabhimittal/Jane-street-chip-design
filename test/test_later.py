@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Protocols nobody had in mind when the chip was designed, written after its layout was final (commit 2811010).
+"""Protocols nobody had in mind when the chip was designed, written after it was complete (commit 2811010).
 src/ has not changed for them. That is the test of a programmable chip."""
 import cocotb
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer

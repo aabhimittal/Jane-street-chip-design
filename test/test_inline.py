@@ -60,7 +60,7 @@ async def spi_frame(dut, words, hz, limit=None):
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-@cocotb.parametrize(hz=[1e6, 4e6])
+@cocotb.parametrize(hz=[1e6, 4.5e6])
 async def spi_sensor(dut, hz):
     b = Bench(dut)
     dut.pin[4].ui.value = 0
@@ -86,13 +86,17 @@ async def spi_sensor(dut, hz):
     assert rec.decode("spi", "miso-data", clk="clk", miso="miso", cs="cs") == hexes(want)
 
 
-@cocotb.test(timeout_time=5, timeout_unit="ms")
-async def i2c_sensor(dut):
+@cocotb.test(timeout_time=12, timeout_unit="ms")
+@cocotb.parametrize(bus=[(400e3, 0, 0, 20), (400e3, 300, 200, 20), (400e3, 900, 100, 9), (100e3, 300, 1000, 63)])
+async def i2c_sensor(dut, bus):
+    """At the speeds of the standard, with sensors that answer late and wires that rise slowly."""
+    hz, lag, rise, patience = bus
     b = Bench(dut)
-    await b.start("inline_i2c_sensor")
+    await b.start("inline_i2c_sensor", RISE=patience)
     ctl, scl, dev = dut.pin[0], dut.pin[1], dut.pin[2]
+    dev.lag.value, ctl.rise.value, dev.rise.value = lag, rise, rise
     rec = Recorder(dut, sda=ctl.io, scl=scl.io)
-    master = I2cMaster(sda=ctl.io, sda_o=ctl.dev, scl=scl.io, scl_o=scl.dev, speed=400e3)
+    master = I2cMaster(sda=ctl.io, sda_o=ctl.dev, scl=scl.io, scl_o=scl.dev, speed=2 * hz)     # this model's clock runs at half the speed given
     # the models never stretch the clock here; their unused SCL outputs go to an unconnected pin
     sensor = I2cMemory(sda=dev.io, sda_o=dev.dev, scl=scl.io, scl_o=dut.pin[7].dev, addr=0x44, size=256)
     other = I2cMemory(sda=dev.io, sda_o=dev.dev2, scl=scl.io, scl_o=dut.pin[7].dev, addr=0x45, size=256)
@@ -113,16 +117,18 @@ async def i2c_sensor(dut):
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-async def i2c_no_echo(dut):
+@cocotb.parametrize(rise=[0, 300, 1000])
+async def i2c_no_echo(dut, rise):
     """Pulses of any width on either side of the cut line die out: the two directions never feed each other."""
     b = Bench(dut)
-    await b.start("inline_i2c_sensor")
-    for width in list(range(1, 12)) + [62, 63, 64, 65, 66, 200]:
+    await b.start("inline_i2c_sensor", RISE=-(-rise // 16) + 3)
+    dut.pin[0].rise.value = dut.pin[2].rise.value = rise
+    for width in list(range(1, 12)) + [22, 23, 24, 25, 26, 62, 63, 64, 65, 66, 200]:
         for side, far in ((0, 2), (2, 0)):
             dut.pin[side].dev.value = 0
             await ClockCycles(dut.clk, width)
             dut.pin[side].dev.value = 1
-            await ClockCycles(dut.clk, width + 80)
+            await ClockCycles(dut.clk, width + 80 + rise // 8)
             for _ in range(20):
                 await ClockCycles(dut.clk, 1)
                 assert (dut.pin[side].io.value, dut.pin[far].io.value) == (1, 1), f"echo after {width} clocks"
@@ -177,3 +183,24 @@ async def modbus_attach(dut):
         await Timer(50, unit="us")
         got = list(ctl.read_nowait())
     assert got == good + crc16(good)
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def modbus_break(dut):
+    """After a break the line idles high again and the next frame passes unchanged."""
+    b = Bench(dut)
+    await b.start("inline_modbus", BAUD=1_000_000)
+    await b.put(0, NEW)
+    line = dut.pin[3].ui
+    line.value = 0
+    await Timer(25, unit="us")
+    line.value = 1
+    await Timer(50, unit="us")
+    assert dut.pin[1].uo.value == 1
+    meter, ctl = (kind(pin, baud=1_000_000, bits=8) for kind, pin in
+                  ((UartSource, line), (UartSink, dut.pin[1].uo)))
+    frame = [2, 4, 2, 9, 9]
+    await meter.write(bytes(frame + crc16(frame)))
+    await meter.wait()
+    await Timer(50, unit="us")
+    assert list(ctl.read_nowait()) == frame + crc16(frame)

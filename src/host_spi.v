@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * First word:  write[15] | space[14:12] | lane[11:8] | address[7:0]
- * Then data words; the address increments after each one.
+ * Then data words; the address increments after each one, except for FIFOs.
  * Spaces: 0 program, 1 lane config, 2 pins, 3 lane FIFO, 4 control/status
  * Reading a FIFO takes the byte out, except at addresses 0x80 and up (peek).
  * SCK is oversampled: at most clk/8.
@@ -51,7 +51,7 @@ module host_spi (
       mosi <= {mosi[0], mosi_i};
       wr <= 1'b0; rd <= 1'b0; pop <= 1'b0; inc <= 1'b0; inc1 <= inc; rd1 <= rd; rd2 <= rd1;
       // After a write the address moves one clock late: the config latches need it still while wr is high.
-      if (inc1) addr <= addr + 8'd1;
+      if (inc1 && space != 3'd3) addr <= addr + 8'd1;
       if (rd2) {full, tx} <= {rdata[15], rdata};
       if (cs_n[1]) begin
         head <= 1'b1;
@@ -73,14 +73,13 @@ module host_spi (
               inc   <= write;
               if (!write) begin         // at clk/8 the next word is due in four clocks
                 rd   <= 1'b1;
-                addr <= addr + 8'd1;
+                if (space != 3'd3) addr <= addr + 8'd1;
               end
             end
           end
         end
         if (fall) begin
-          miso <= tx[15];
-          tx   <= {tx[14:0], 1'b0};
+          {miso, tx} <= rd2 ? {rdata, 1'b0} : {tx, 1'b0};     // the word may arrive on this very clock
         end
       end
     end

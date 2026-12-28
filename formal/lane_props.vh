@@ -27,6 +27,7 @@
   // An edited frame's checksum is valid exactly when the incoming frame's was.
   // Two ghost receivers with the same polynomial and the same arbitrary start value read the bits that come in
   // and the bits that go out. Allowed program: load crc zeros, any edits with feed=delta, then W repair bits.
+  // Passed bits without feed (start, stop and acknowledge bits) may stand anywhere; the checksum does not cover them.
   (* anyconst *) reg [5:0]  f_w;                      // checksum width, 1 to 32
   (* anyconst *) reg [31:0] f_init;
   reg [31:0] f_rx = 0, f_tx = 0;
@@ -35,13 +36,14 @@
   wire [32:0] f_low  = (33'd1 << (6'd32 - f_w)) - 33'd1;
   wire [32:0] f_zero = (33'd1 << (6'd32 - f_w + f_n)) - 33'd1;
   wire f_start = mvgo & is_load & (dst == 3'd4) & ~sv[0];
-  wire f_bit   = samp & ~stuffc;
+  wire f_skip  = act == 3'd0 && feed == 2'd0;
+  wire f_bit   = samp & ~stuffc & ~f_skip;
   always @* begin
     assume (f_w >= 1 && f_w <= 32 && (poly & f_low[31:0]) == 0 && poly[31 - (f_w - 1)]);
-    assume ((wire_m | ret_m) & ~nrzi & ~manch & ~hold & ~gate & ~cond & ~od & run);
-    if (is_bit) assume (!f_stf && act != 3'd6 && (act == 3'd7 ? !f_rel : feed == 2'd3));
-    if (f_on && f_n != 0 && is_bit) assume (act == 3'd7);
-    if (f_on && f_n == f_w) assume (!is_bit);
+    assume ((wire_m | ret_m) & ~nrzi & ~manch & ~hold & run);
+    if (is_bit) assume (!f_stf && act != 3'd6 && (act == 3'd7 ? !f_rel : (feed == 2'd3 || f_skip)));
+    if (f_on && f_n != 0 && is_bit) assume (act == 3'd7 || f_skip);
+    if (f_on && f_n == f_w && is_bit) assume (f_skip);
     if (is_mov | is_load) assume (dst != 3'd4 || f_start);
   end
   always @(posedge clk)

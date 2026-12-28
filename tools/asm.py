@@ -45,7 +45,7 @@ def pick(table, name, what):
 
 class Lane:
     def __init__(self):
-        self.cfg, self.words, self.labels, self.fix, self.lines = 0, [], {}, [], []
+        self.cfg, self.words, self.labels, self.fix, self.lines, self.given = 0, [], {}, [], [], set()
 
 
 class Program:
@@ -121,14 +121,21 @@ class Program:
 
     def directive(self, lane, w):
         put = lambda lo, v: setattr(lane, "cfg", lane.cfg | v << lo)
+
+        def once(what):
+            if what in lane.given:
+                raise AsmError(f"{what} given twice")
+            lane.given.add(what)
         if w[0] == ".cfg":
             for f in w[1:]:
                 put(pick(FLAGS, f, "flag"), 1)
         elif w[0] == ".in":                                    # .in a=ui3 b=uio1 e=flag1
             for kv in w[1:]:
                 k, _, v = kv.partition("=")
+                once(f"input {k}")
                 put({"a": 12, "b": 28, "e": 32}.get(k) or pick({}, k, "input"), pick(INPUTS, v, "input"))
         elif w[0] in (".rate", ".half"):                       # .rate <bits/s> [sample point %]
+            once("cell timing")
             if w[0] == ".rate":
                 cell = self.clock / num(w[1], 1, 10**9, self.env)
                 t1 = round(cell * num(w[2] if len(w) > 2 else "50", 1, 99, self.env) / 100)
@@ -140,6 +147,7 @@ class Program:
             put(0, t1 - 1)
             put(16, t2 - 1)
         elif w[0] == ".poly":                                  # .poly <width> <polynomial>
+            once("polynomial")
             width = num(w[1], 1, 32, self.env)
             p = num(w[2], 1, 2**width - 1, self.env)
             if not p & 1:
@@ -228,7 +236,7 @@ class Program:
 
     def frames(self, start=True):
         """[(space, lane, address, [words])] in loading order."""
-        out = [(CTL, 0, 0, [0])]
+        out = [(CTL, 0, 0, [0]), (PINS, 0, 5, [0])]             # first let go of the uio pins of the program before
         for n, lane in self.lanes.items():
             out.append((CFG, n, 0, [lane.cfg >> 16 * i & 0xffff for i in range(6)]))
             if lane.words:

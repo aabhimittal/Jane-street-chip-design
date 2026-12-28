@@ -4,9 +4,12 @@
 .equ READ 0x89                  ; address 0x44, read
 .equ HIGH 0x12
 .equ LOW  0x34
+.equ RISE 20                    ; clocks to wait for a released half of SDA to read high: its rise time plus 3.
+                                ; 20 suits 400 kHz and 280 ns; use 64 at 100 kHz and 1 us
 
 .lane 0                         ; sensor to controller, edited on the way through
 .cfg wire ext gate opendrain
+.half RISE 2
 .poly 8 0x31
 .in a=uio2 b=uio1 e=flag1       ; flag high: not our transfer
 .pin uio0=d:od
@@ -26,6 +29,7 @@ frame:  wait high e
 
 .lane 1                         ; controller to sensor, unchanged; finds the address
 .cfg wire ext startstop opendrain
+.half RISE 2
 .in a=uio0 b=uio1
 .pin uio2=d:od
 idle:   set  fl=1
