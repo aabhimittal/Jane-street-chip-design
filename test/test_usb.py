@@ -76,7 +76,7 @@ class Host:
 REPORTS = [[0, 0, 0, 0], [1, 2, 3, 4], [0xff] * 8, [0x3f], [0x80, 0x7e, 0xfc]]
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(ppm=[-15000, 0, 15000])
 async def usb_in(dut, ppm):
     """Reports, NAKs, a lost handshake, other traffic, over the full clock tolerance of a low-speed host."""

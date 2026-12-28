@@ -12,7 +12,7 @@ from cocotbext.spi import SpiBus, SpiConfig, SpiMaster, SpiSlaveBase
 from cocotbext.uart import UartSink, UartSource
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from harness import Bench  # noqa: E402
+from harness import Bench, asm  # noqa: E402
 from recorder import Recorder  # noqa: E402
 
 
@@ -31,7 +31,7 @@ def bus(dut, sclk, mosi, miso, cs):
     return SpiBus(nets, cs_name="cs")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(baud=[115200, 1_000_000, 3_000_000])
 async def uart(dut, baud):
     b = Bench(dut)
@@ -52,7 +52,7 @@ async def uart(dut, baud):
     assert rec.decode("uart", "rx-data", rx="rx", baudrate=baud) == hexes(back)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(ppm=[-20000, 20000])
 async def uart_clock_error(dut, ppm):
     """The receiver tolerates a transmitter whose clock is 2% off, and a glitch on the idle line."""
@@ -82,7 +82,7 @@ class SpiDevice(SpiSlaveBase):
             self.got.append(await self._shift(8, tx))
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(mode=range(4))
 async def spi_controller(dut, mode):
     b = Bench(dut)
@@ -105,7 +105,7 @@ async def spi_controller(dut, mode):
     assert rec.decode("spi", "miso-data", **pins) == hexes(back)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(mode=range(4))
 async def spi_device(dut, mode):
     b = Bench(dut)
@@ -128,7 +128,7 @@ async def spi_device(dut, mode):
     assert dut.pin[0].io.value == 1, "MISO must be released while CS is high"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def i2c_controller(dut):
     b = Bench(dut)
     await b.start("i2c_controller")
@@ -151,7 +151,7 @@ async def i2c_controller(dut):
         [f"Data read: {v}" for v in hexes(data(3, 7))]
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def i2c_stretch(dut):
     """A device that holds SCL low for 20 us before each byte it sends does not corrupt it."""
     class Slow(I2cMemory):
@@ -173,7 +173,7 @@ async def i2c_stretch(dut):
     assert held > 19 * 60, "SCL was never stretched"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(speed=[100e3, 400e3])
 async def i2c_device(dut, speed):
     b = Bench(dut)
@@ -191,3 +191,38 @@ async def i2c_device(dut, speed):
     got = rec.decode("i2c", "data-read", scl="scl", sda="sda")
     assert got == [f"Data read: {v}" for v in hexes(data(4, 9)[:3])]
     assert "NACK" in rec.decode("i2c", "nack", scl="scl", sda="sda")
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def instructions(dut):
+    """What no example program and no random program uses: halt, jump to an address in sr, both counters, full FIFOs."""
+    b = Bench(dut)
+    dut.board.value = 1
+    await b.reset()
+    await b.load(asm.Program("""
+.lane 0
+.pin uo1=x
+        load y 3
+        load x 1
+loop:   mov  fifo y             ; 3 2 1 0, then 1 0
+        jmp  y-- loop
+        load y 1
+        jmp  x-- loop
+        load sr 11              ; address of "there"
+        jmpsr
+        load fifo 0xee
+        halt
+        nop
+there:  mov  fifo sr
+        set  x=0
+        halt
+        load fifo 0xdd
+        set  x=1
+"""))
+    await ClockCycles(dut.clk, 200)
+    assert dut.pin[1].uo.value == 1, "waits while the FIFO to the host is full"
+    assert await b.get(0, 7) == [3, 2, 1, 0, 1, 0, 11]
+    await ClockCycles(dut.clk, 200)
+    assert dut.pin[1].uo.value == 0, "halt must hold"
+    word = (await b.read(asm.FIFO, 0, 0x80))[0]
+    assert word >> 8 & 7 == 0, "nothing is sent after halt"

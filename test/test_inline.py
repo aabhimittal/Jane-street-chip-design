@@ -59,7 +59,7 @@ async def spi_frame(dut, words, hz, limit=None):
     return list(got.to_bytes(len(words), "big"))
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(hz=[1e6, 4e6])
 async def spi_sensor(dut, hz):
     b = Bench(dut)
@@ -86,7 +86,7 @@ async def spi_sensor(dut, hz):
     assert rec.decode("spi", "miso-data", clk="clk", miso="miso", cs="cs") == hexes(want)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def i2c_sensor(dut):
     b = Bench(dut)
     await b.start("inline_i2c_sensor")
@@ -112,7 +112,7 @@ async def i2c_sensor(dut):
     assert rec.decode("i2c", "data-read", scl="scl", sda="sda") == [f"Data read: {v:02X}" for v in want]
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def i2c_no_echo(dut):
     """Pulses of any width on either side of the cut line die out: the two directions never feed each other."""
     b = Bench(dut)
@@ -128,7 +128,7 @@ async def i2c_no_echo(dut):
                 assert (dut.pin[side].io.value, dut.pin[far].io.value) == (1, 1), f"echo after {width} clocks"
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def modbus(dut):
     b = Bench(dut)
     baud = 1_000_000                                # the program's own rate would only simulate slower
@@ -160,7 +160,7 @@ async def modbus(dut):
     assert rec.decode("uart:rx=rx:baudrate=1000000,modbus", "sc-crc") == ["CRC correct"] * 10
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def modbus_attach(dut):
     """Started while a character is on the line: that frame may arrive damaged, the next one must not."""
     b = Bench(dut)

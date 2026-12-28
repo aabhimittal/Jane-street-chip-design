@@ -50,7 +50,7 @@ class Tap:
             tdo.value = self.sh & 1 if self.state in ("shdr", "shir") else 1
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def jtag(dut):
     b = Bench(dut)
     await b.start("jtag")
@@ -128,7 +128,7 @@ class Target:
                 self.reg = sum(x << i for i, x in enumerate(bits[:32]))
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def swd(dut):
     b = Bench(dut)
     await b.start("swd")

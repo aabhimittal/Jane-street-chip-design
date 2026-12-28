@@ -82,7 +82,7 @@ def seen(rec):
     return ids, data
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def can_send(dut):
     b = Bench(dut)
     await b.start("can")
@@ -103,7 +103,7 @@ async def can_send(dut):
     assert seen(rec) == ([f[0] for f in FRAMES] + [0x42], sum((f[1] for f in FRAMES), []) + [1])
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 @cocotb.parametrize(ppm=[-4000, 0, 4000])
 async def can_receive(dut, ppm):
     b = Bench(dut)
@@ -123,7 +123,7 @@ async def can_receive(dut, ppm):
     assert seen(rec) == ([f[0] for f in FRAMES] + [0x321], sum((f[1] for f in FRAMES), []) + [7]) or ppm
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=5, timeout_unit="ms")
 async def can_arbitration(dut):
     """Both nodes start together; the other identifier is lower and wins undisturbed."""
     b = Bench(dut)
