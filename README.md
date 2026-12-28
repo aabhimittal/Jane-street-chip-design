@@ -12,6 +12,8 @@ sensor reports 85 °C, while everything else on the bus stays real?
 An entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
 for Tiny Tapeout's IHP 130 nm shuttle. **It has been simulated and proved, never built or measured.**
 
+- **[Try it in your browser](https://splice-chip-demo.vercel.app)** ([same demo on Hugging Face](https://huggingface.co/spaces/abhimittal/splice-chip-demo)):
+  change a sensor's reading in flight, then edit and run chip programs on the clock-by-clock model
 - [Programming guide and instruction set](docs/isa.md)
 - [Example programs](programs), [assembler](tools/asm.py), [tests](test/README.md), [proofs](formal)
 
@@ -133,6 +135,10 @@ for ever, an echo circulating between them, and a FIFO read that raced a write.
 
 ## Layout
 
+[Picture of the layout](https://aabhimittal.github.io/Jane-street-chip-design/gds_render.png) ·
+[3D viewer](https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&model=https%3A%2F%2Faabhimittal.github.io%2FJane-street-chip-design%2Ftinytapeout.oas)
+(about 96,000 cells: use a computer with a graphics card and give it a minute)
+
 Built with the Tiny Tapeout flow on 8x4 tiles, half full: 28,683 cells and eight 256x16 SRAMs.
 
 | Check | Result |
@@ -184,4 +190,4 @@ Claude Code wrote the Verilog, model, assembler, tests, proofs and documents, wo
 and choices made by the entrant. That is why the verification leans on judges that do not come from the same author:
 third-party decoders and device models, a proof engine, and planted bugs.
 
-Licence: Apache-2.0.
+Licence of the design and its documentation: Apache-2.0, see [LICENSE](LICENSE).
