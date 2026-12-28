@@ -79,14 +79,18 @@ command:
 | JTAG and SWD adapters | 2, 1 | 7, 40 | target models written for this project, sigrok |
 | CAN, with arbitration and acknowledge | 2 | 67 | sigrok |
 | Low-speed USB, IN endpoint | 1 | 57 | sigrok, host model written for this project |
+| WS2812 LED strip | 1 | 7 | sigrok |
+| 1-Wire controller, reading a sensor's serial number | 1 | 21 | sigrok, device model written for this project |
 | **Inline** SPI sensor, CRC-8 | 2 | 19 | sigrok and a gapless controller written for this project |
 | **Inline** I2C sensor, CRC-8 | 2 | 27 | `cocotbext-i2c`, sigrok |
 | **Inline** Modbus over UART, CRC-16 | 1 | 44 | `cocotbext-uart` |
 
 Not covered: CAN error frames, USB control transfers and therefore enumeration, Ethernet.
 
-UART, SPI and I2C were planned from the start. JTAG and SWD were written later and needed no change to the lanes.
-CAN and USB came last and led to three changes, so they show what the design grew into, not what it could do untouched.
+**The protocols it was not designed for.** WS2812 and 1-Wire were written after the layout was final, without changing
+a line of the hardware. Neither looks like the serial buses the chip was built around: one codes bits as pulse widths,
+the other as time slots on a single open-drain wire. They run on the final gates all the same. JTAG and SWD also needed
+no change to the lanes. CAN and USB did: they led to three changes while the design was still open.
 
 ## Verification
 
@@ -128,10 +132,10 @@ Built with the Tiny Tapeout flow on 8x4 tiles, half full: 27,680 cells and eight
 | Setup time to spare, at 62.5 MHz | 1.8 ns slow corner (1.08 V, 125 °C), 7.0 ns typical |
 | Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.28 ns typical |
 | Tiny Tapeout precheck | passes |
-| Protocol tests on the final gates, without wire delays | all 35 pass |
+| Protocol tests on the final gates, without wire delays | all 37 pass |
 
-Not perfect: 51 pins see slower edges and 28 cells drive more load than the library recommends, mostly on SRAM data
-inputs that are steady long before they are used.
+Not perfect: 51 pins see slower edges and 28 cells drive more load than the library recommends, half of the
+pins being SRAM data inputs that are steady long before they are used.
 
 At first eight lanes did not route: thousands of conflicts that no longer went down. The cause was not the size of the
 design. Metal2, the layer that holds every cell pin, also carried nearly all vertical wires, while Metal4 was 7% used.

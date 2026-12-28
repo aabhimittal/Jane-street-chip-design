@@ -59,7 +59,7 @@ def judge(bug):
             return "lockstep", what
         if run(["sby", "-f", "splice.sby"], root / "formal").returncode:
             return "proofs", what
-        if not passes("test_protocols,test_inline,test_debug,test_can,test_usb"):
+        if not passes("test_protocols,test_inline,test_debug,test_can,test_usb,test_later"):
             return "protocol tests", what
         return "MISSED", what
 

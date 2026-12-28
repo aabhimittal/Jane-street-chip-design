@@ -10,6 +10,7 @@ Needs Icarus Verilog, `sigrok-cli` and `pip install -r requirements.txt`. Run wi
 | `test_debug.py` | JTAG and SWD adapters against small target models |
 | `test_can.py` | CAN node: sending, receiving with a clock error, losing arbitration |
 | `test_usb.py` | Low-speed USB endpoint: reports, NAK, lost handshake, host clock off by 1.5% either way |
+| `test_later.py` | WS2812 LEDs and a 1-Wire bus, written after the layout was final |
 
 Run one group with `COCOTB_TEST_FILTER=i2c make`. `GATES=yes` runs on the netlist from a layout run, copied to
 `gate_level_netlist.v`; the register comparison is skipped there. It needs Icarus Verilog 13: older versions
