@@ -15,3 +15,4 @@ Needs Icarus Verilog, `sigrok-cli` and `pip install -r requirements.txt`. Run wi
 Run one group with `COCOTB_TEST_FILTER=i2c make`. `GATES=yes` runs on the netlist from a layout run, copied to
 `gate_level_netlist.v`; the register comparison is skipped there. It needs Icarus Verilog 13: older versions
 ignore the delayed signals in the cell models, and every flip-flop stays undefined.
+`POWER_UP=1` starts all flip-flops and latches at 1 instead of 0; the result must not depend on it.

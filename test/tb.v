@@ -27,6 +27,8 @@ module tb ();
   wire [7:0] uo_out;
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
+  // Pins have a level from the start, as on a real board; ui_drv = 2: the host port is not selected
+  initial {clk, rst_n, ena, ui_drv, uio_drv, board} = {3'b001, 8'd2, 8'd0, 1'b0};
 
   // Replace tt_um_aabhimittal_splice with your module name:
   tt_um_aabhimittal_splice user_project (

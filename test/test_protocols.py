@@ -228,6 +228,7 @@ there:  mov  fifo sr
     assert dut.pin[1].uo.value == 0, "halt must hold"
     word = (await b.read(asm.FIFO, 0, 0x80))[0]
     assert word >> 8 & 7 == 0, "nothing is sent after halt"
+    assert await b.read(asm.CTL, 0, 0) == [0x800d], "the status shows halted, no flags and the address of the halt"
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")

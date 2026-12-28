@@ -75,7 +75,7 @@ command:
 | UART, both directions | 2 | 15 | `cocotbext-uart`, sigrok |
 | SPI controller, modes 0 to 3 | 1 | 11 | `cocotbext-spi`, sigrok |
 | SPI device, modes 0 to 3 | 1 | 15 | `cocotbext-spi`, sigrok |
-| I2C controller and device | 1 each | 38, 25 | `cocotbext-i2c`, sigrok |
+| I2C controller and device | 1 each | 44, 25 | `cocotbext-i2c`, sigrok |
 | JTAG and SWD adapters | 2, 1 | 7, 40 | target models written for this project, sigrok |
 | CAN, with arbitration and acknowledge | 2 | 67 | sigrok |
 | Low-speed USB, IN endpoint | 1 | 57 | sigrok, host model written for this project |
@@ -83,19 +83,19 @@ command:
 | 1-Wire controller, reading a sensor's serial number | 1 | 21 | sigrok, device model written for this project |
 | **Inline** SPI sensor, CRC-8 | 2 | 19 | sigrok and a gapless controller written for this project |
 | **Inline** I2C sensor, CRC-8 | 2 | 27 | `cocotbext-i2c`, sigrok |
-| **Inline** Modbus over UART, CRC-16 | 1 | 44 | `cocotbext-uart` |
+| **Inline** Modbus over UART (8N1), CRC-16 | 1 | 46 | `cocotbext-uart`, sigrok |
 
 Not covered: CAN error frames, USB control transfers and therefore enumeration, Ethernet.
 
-**The protocols it was not designed for.** WS2812 and 1-Wire were written after the layout was final, without changing
-a line of the hardware. Neither looks like the serial buses the chip was built around: one codes bits as pulse widths,
+**The protocols it was not designed for.** WS2812 and 1-Wire were written after the design was complete, and no line of
+hardware changed for them. Neither looks like the serial buses the chip was built around: one codes bits as pulse widths,
 the other as time slots on a single open-drain wire. They run on the final gates all the same. JTAG and SWD also needed
 no change to the lanes. CAN and USB did: they led to three changes while the design was still open.
 
 ## Verification
 
 **Every clock against a model.** `tools/model.py` is a separate description of the chip in Python. Random programs and
-random pin activity run on both, and all pins and lane registers must agree on every clock.
+random pin activity run on both, and all pins and the lane registers a program can see must agree on every clock.
 
 **Judges that share no code with the chip.** A model written by the same author can repeat the author's mistake. So
 protocol output is also read by sigrok's decoders and by published device models. This caught what the model could
@@ -107,35 +107,44 @@ perfectly. sigrok reported an unknown packet.
 | Proved | For |
 |---|---|
 | An unedited line is a pure delay | every program that only passes bits, on push-pull lines in wire mode |
-| The outgoing checksum is valid exactly when the incoming one was | every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding |
-| Both halves of a cut I2C line are released within 3 clocks after the devices let go | every input |
+| The outgoing checksum is valid exactly when the incoming one was | every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding, also with bits in between that the checksum does not cover |
+| The two halves of a cut I2C line never hold each other low and no echo circulates | every input, with the shortest waiting time the guide allows, a rise time of 12 clocks and clean edges. One clock less fails |
 | An open-drain pin is never driven high | the whole chip, every state |
 
 A `cover` run shows that the checksum proof is not empty, and breaking the design on purpose makes each proof fail.
 
-**Planted bugs.** `test/planted.py` changes one operator or constant at random and asks whether anything notices.
-Of 40 fresh bugs, the lockstep test found 36 and the protocol tests 2 more. Two were missed. One only writes a word to
-an empty memory during reset. The other showed that no test ever read a program back, and writing that test uncovered
-a real fault: the host received every program word one position late. Both the fault and the gap are closed, so a
-repeat of these 40 would find 39. An earlier round of 40, used to improve the tests, went from 38 to 39 the same way.
+**Planted bugs.** `test/planted.py` changes one operator or constant at random and asks whether anything notices. Each
+round took 40 new bugs, and the misses then improved the tests:
+
+| Round | Found | What the misses were |
+|---|---|---|
+| 1 | 38 | one gap in the tests, now closed; one harmless |
+| 2 | 38 | no test ever read a program back. Writing that test uncovered a real fault: the host received every program word one position late. The other miss only writes a word to an empty memory during reset |
+| 3, after the review below | 35 | an unused status bit nobody compared, and a memory setting whose alarm the simulator ignored, both now tested. The other three are reset values that are always replaced before they are used |
+
+**An independent review** of the finished chip, by a fresh AI agent that had not seen it being made, found what all of
+this had missed: the inline I2C edit did not work at a real 400 kHz. A waiting time was fixed in hardware at 1 µs, too
+long for a fast bus and too short for a slow one. The test had passed because the published I2C model runs at half the
+speed it is given. The waiting time is now programmable, the tests use real bus speeds, slow edges and late sensors,
+and the proof covers slow edges too. The review also led to fixes in the host port, two programs and the assembler.
 
 **Faults the tests found in this design**, besides the USB one: two halves of a cut I2C line keeping each other low
 for ever, an echo circulating between them, and a FIFO read that raced a write.
 
 ## Layout
 
-Built with the Tiny Tapeout flow on 8x4 tiles, half full: 27,680 cells and eight 256x16 SRAMs.
+Built with the Tiny Tapeout flow on 8x4 tiles, half full: 28,683 cells and eight 256x16 SRAMs.
 
 | Check | Result |
 |---|---|
 | Routing, antenna, layout against netlist | no violations |
-| Setup time to spare, at 62.5 MHz | 1.8 ns slow corner (1.08 V, 125 °C), 7.0 ns typical |
-| Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.28 ns typical |
+| Setup time to spare, at 62.5 MHz | 0.8 ns slow corner (1.08 V, 125 °C), 5.3 ns typical |
+| Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.27 ns typical |
 | Tiny Tapeout precheck | passes |
-| Protocol tests on the final gates, without wire delays | all 37 pass |
+| Protocol tests on the final gates, without wire delays | all 46 pass, whether flip-flops power up as 0, as 1 or as a random mix |
 
-Not perfect: 51 pins see slower edges and 28 cells drive more load than the library recommends, half of the
-pins being SRAM data inputs that are steady long before they are used.
+Not perfect: 54 pins see slower edges and 20 cells drive more load than the library recommends. 48 of those pins are
+SRAM data inputs, which are steady long before they are used.
 
 At first eight lanes did not route: thousands of conflicts that no longer went down. The cause was not the size of the
 design. Metal2, the layer that holds every cell pin, also carried nearly all vertical wires, while Metal4 was 7% used.
@@ -145,7 +154,9 @@ space between cells solved it.
 ## Limits, from simulation
 
 - Inline delay: three clocks, 34 to 50 ns at 60 MHz, plus the pads. The SPI edit above, which first has to recognise a
-  command, is correct up to 4.5 MHz without pauses; passing bits only, up to 7 MHz with a sensor that needs 20 ns.
+  command, is correct up to 4.5 MHz without pauses.
+- On I2C each half of the cut line rises on its own, so a released bit needs two rise times plus 70 ns. At 400 kHz that
+  is tested with 200 ns; the 300 ns the standard allows do not fit with every controller.
 - An edit can only depend on bits that have already passed, and can never change the length of a frame. That excludes
   edits on lines with stuff bits; the assembler refuses them.
 - Attached in the middle of a UART frame, the chip may damage that one frame.
