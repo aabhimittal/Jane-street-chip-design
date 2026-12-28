@@ -15,6 +15,11 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 60,
 
+  "//": "Metal2 holds every cell pin: leave room between cells and push through-wiring up to Metal4.",
+  "GPL_CELL_PADDING": 2,
+  "DPL_CELL_PADDING": 2,
+  "GRT_LAYER_ADJUSTMENTS": [0, 0.8, 0, 0.15, 0],
+
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 16ns == 62.5MHz.",
   "CLOCK_PERIOD": 16,
