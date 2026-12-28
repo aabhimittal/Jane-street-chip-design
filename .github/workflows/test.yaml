@@ -52,8 +52,12 @@ jobs:
 
   proofs:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}     # without it the download is refused when the runner's address is busy
       - run: sby -f splice.sby
         working-directory: formal
