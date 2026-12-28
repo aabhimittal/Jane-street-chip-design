@@ -12,4 +12,5 @@ Needs Icarus Verilog, `sigrok-cli` and `pip install -r requirements.txt`. Run wi
 | `test_usb.py` | Low-speed USB endpoint: reports, NAK, lost handshake, host clock off by 1.5% either way |
 
 Run one group with `COCOTB_TEST_FILTER=i2c make`. `GATES=yes` runs on the netlist from a layout run, copied to
-`gate_level_netlist.v`; the register comparison is skipped there.
+`gate_level_netlist.v`; the register comparison is skipped there. It needs Icarus Verilog 13: older versions
+ignore the delayed signals in the cell models, and every flip-flop stays undefined.

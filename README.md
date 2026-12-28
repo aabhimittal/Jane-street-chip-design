@@ -118,6 +118,26 @@ repeat of these 40 would find 39. An earlier round of 40, used to improve the te
 **Faults the tests found in this design**, besides the USB one: two halves of a cut I2C line keeping each other low
 for ever, an echo circulating between them, and a FIFO read that raced a write.
 
+## Layout
+
+Built with the Tiny Tapeout flow on 8x4 tiles, half full: 27,680 cells and eight 256x16 SRAMs.
+
+| Check | Result |
+|---|---|
+| Routing, antenna, layout against netlist | no violations |
+| Setup time to spare, at 62.5 MHz | 1.8 ns slow corner (1.08 V, 125 °C), 7.0 ns typical |
+| Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.28 ns typical |
+| Tiny Tapeout precheck | passes |
+| Protocol tests on the final gates, without wire delays | all 35 pass |
+
+Not perfect: 51 pins see slower edges and 28 cells drive more load than the library recommends, mostly on SRAM data
+inputs that are steady long before they are used.
+
+At first eight lanes did not route: thousands of conflicts that no longer went down. The cause was not the size of the
+design. Metal2, the layer that holds every cell pin, also carried nearly all vertical wires, while Metal4 was 7% used.
+Making Metal2 expensive for long wires (`GRT_LAYER_ADJUSTMENTS` in [src/config.json](src/config.json)) and leaving
+space between cells solved it.
+
 ## Limits, from simulation
 
 - Inline delay: three clocks, 34 to 50 ns at 60 MHz, plus the pads. The SPI edit above, which first has to recognise a

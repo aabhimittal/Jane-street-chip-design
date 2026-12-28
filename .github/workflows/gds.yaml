@@ -2,11 +2,12 @@ name: gds
 
 on:
   push:
-    branches: main    # takes hours; start it by hand for other branches
+    paths: ["src/**", info.yaml, "*.py", .github/workflows/gds.yaml]    # about two hours, so only when the chip changes
   workflow_dispatch:
 
 jobs:
   gds:
+    if: ${{ !github.event.repository.private }}     # free runner time is limited for private repositories
     runs-on: ubuntu-26.04
     steps:
       - name: checkout repo
