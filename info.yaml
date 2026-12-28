@@ -1,0 +1,60 @@
+# Tiny Tapeout project information
+project:
+  title:        "Splice: an inline wire editor"      # Project title
+  author:       "aabhimittal"      # Your name
+  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  description:  "Programmable protocol chip that sits inside a live bus, edits bits in flight and repairs the checksum"      # One line description of what your project does
+  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  clock_hz:     60000000       # Clock frequency in Hz (or 0 if not applicable)
+
+  # How many tiles your design occupies? A single tile is about 202x155 uM.
+  tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_aabhimittal_splice"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "project.v"
+    - "lane.v"
+    - "host_spi.v"
+    - "fifo4.v"
+    - "sram_bb.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "host SPI clock"
+  ui[1]: "host SPI chip select (active low)"
+  ui[2]: "host SPI data in"
+  ui[3]: "bus input 0"
+  ui[4]: "bus input 1"
+  ui[5]: "bus input 2"
+  ui[6]: "bus input 3"
+  ui[7]: "bus input 4"
+
+  # Outputs
+  uo[0]: "host SPI data out"
+  uo[1]: "bus output 0"
+  uo[2]: "bus output 1"
+  uo[3]: "bus output 2"
+  uo[4]: "bus output 3"
+  uo[5]: "bus output 4"
+  uo[6]: "bus output 5"
+  uo[7]: "bus output 6"
+
+  # Bidirectional pins
+  uio[0]: "bus input/output 0"
+  uio[1]: "bus input/output 1"
+  uio[2]: "bus input/output 2"
+  uio[3]: "bus input/output 3"
+  uio[4]: "bus input/output 4"
+  uio[5]: "bus input/output 5"
+  uio[6]: "bus input/output 6"
+  uio[7]: "bus input/output 7"
+
+# Do not change!
+yaml_version: 6

@@ -1,0 +1,55 @@
+# Proofs for the Splice chip: sby -f splice.sby. SPDX-License-Identifier: Apache-2.0
+#   wire      an unedited lane is a fixed delay
+#   crc       an edited checksum is valid exactly when the incoming one was
+#   crccover  and frames that end valid with a wanted byte exist, so the proof is not empty
+#   pair      two opposed open-drain lanes always let go, with the shortest patience allowed
+#   pairbad   and with one clock less they do not: the rule in docs/isa.md is exact
+#   drain     an open-drain pin is never driven high
+[tasks]
+wire
+crc
+crccover
+pair line
+pairbad line
+drain
+
+[options]
+wire: mode prove
+wire: depth 4
+crc: mode prove
+crc: depth 3
+crccover: mode cover
+crccover: depth 60
+line: mode prove
+pairbad: expect fail
+drain: mode prove
+drain: depth 2
+
+[engines]
+line: abc pdr
+~line: smtbmc yices
+
+[script]
+wire: read -formal -DPROVE_WIRE lane.v
+crc: read -formal -DPROVE_CRC lane.v
+crccover: read -formal -DPROVE_CRC lane.v
+line: read -formal lane.v pair.v
+drain: read -formal lane.v fifo4.v host_spi.v sram_bb.v project.v
+wire: prep -top lane
+crc: prep -top lane
+crccover: prep -top lane
+pairbad: chparam -set T1 12 pair
+line: prep -flatten -top pair
+drain: prep -flatten -top tt_um_aabhimittal_splice
+drain: async2sync
+drain: cutpoint -blackbox
+
+[files]
+../src/lane.v
+../src/fifo4.v
+../src/host_spi.v
+../src/sram_bb.v
+../src/project.v
+lane_props.vh
+top_props.vh
+pair.v
