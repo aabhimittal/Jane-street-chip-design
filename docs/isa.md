@@ -176,6 +176,11 @@ clock to read them; use a tenth if its timing is not known.
 
 - An inline lane adds three clocks (50 ns) plus the pads. An SPI controller has to allow for that when it samples.
 - Attached in the middle of a UART frame, the lane may damage that one frame.
+- On a clocked bus the output of an inline lane can show a short false pulse, from about three clocks after the edge
+  that ends a bit until the sender's next bit has arrived: the edit has moved on, the passing bit has not. The receiver
+  samples at the other edge. Do not use such an output where every edge counts; `retimed` avoids it.
+- Programs and settings live in the chip's SRAMs and registers. After a reset, a power cycle or the selection of another
+  design on the shuttle chip, load them again.
 - Rules act on whole bits and never change the length of a frame.
 - With `ext` a `bit` waits for the clock without limit. If a clock can stop in the middle of a frame, put a
   `wait ... to=` before each bit.
