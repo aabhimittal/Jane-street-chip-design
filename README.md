@@ -1,1 +1,152 @@
-# Jane-street-chip-design
+# Splice: a protocol chip that can sit inside a live bus
+
+Most protocol emulators sit at the *end* of a wire. They pretend to be a sensor, or they pretend to be the controller
+that reads one. Splice can do that, and it can also be cut into the *middle* of a working bus: traffic passes through
+three clocks late, chosen bits change on the way, and the frame's checksum still comes out right.
+
+    sensor ──MISO──▶ [ Splice: replaces the reading, repairs the CRC ] ──MISO──▶ controller
+
+That makes it useful for questions an end-point emulator cannot answer. What does this controller do when *this*
+sensor reports 85 °C, while everything else on the bus stays real?
+
+An entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
+for Tiny Tapeout's IHP 130 nm shuttle. **It has been simulated and proved, never built or measured.**
+
+- [Programming guide and instruction set](docs/isa.md)
+- [Example programs](programs), [assembler](tools/asm.py), [tests](test/README.md), [proofs](formal)
+
+## The idea in one line
+
+Every bit a lane puts on a wire follows
+
+    out = (in AND pass) XOR edit
+
+| pass | edit | Result |
+|---|---|---|
+| 1 | 0 | the bit goes through |
+| 1 | 1 | the bit is flipped |
+| 0 | v | the bit becomes v, whatever came in |
+
+Generating a protocol is the case where `pass` is always 0. Being a wire is the case where `edit` is always 0. So
+emulating and editing are not two machines. They are two settings of the same one, and a program can switch between
+them from one bit to the next.
+
+### Repairing a checksum without storing the frame
+
+A CRC has to match the whole frame, but the chip has already sent the first half when it learns the second. Splice
+never needs the frame. CRCs are linear: the CRC of (old frame XOR change) is the CRC of the old frame XOR the CRC of
+the change. So the lane feeds only its *own changes* into its CRC register, starting from zero, and flips the
+passing checksum wherever that register holds a 1.
+
+It works like correcting a bank balance. You do not add up the whole history again; you add the correction.
+
+Two things follow. The start value and final inversion that protocols disagree about cancel out. And a frame that
+arrived damaged leaves damaged, because the correction is right but the original sum was wrong: real line errors
+are never hidden.
+
+## Architecture
+
+- **Eight identical lanes**, each with its own 256-word program in an SRAM macro. A lane handles one direction of one
+  signal. Neighbouring lanes can read each other's flag.
+- **A bit-cell engine** in each lane: cells come from a timer or from the clock of the bus. One `bit` instruction
+  drives, samples, updates the checksum, handles stuff bits and checks for lost arbitration, all in step with the cell.
+  The other instructions prepare the next bit in between.
+- **A host port** (SPI) loads programs, settings and pin routing, and exchanges bytes through a small FIFO per lane
+  and direction.
+
+The whole program for the SPI edit is ten instructions on the data lane and nine on a lane that watches for the
+command:
+
+    frame:  wait high e             ; e = flag of the watching lane
+            load crc zeros
+            load sr HIGH
+            wait low e              ; it has seen the right command
+            bit  8 shift feed=delta ; replace the high byte
+            load sr LOW
+            bit  8 shift feed=delta ; replace the low byte
+            bit  8 xcrc             ; repair the CRC
+            bit  1 pass
+            jmp  frame
+
+## What runs on it
+
+| Protocol | Lanes | Instructions | Judged by |
+|---|---|---|---|
+| UART, both directions | 2 | 15 | `cocotbext-uart`, sigrok |
+| SPI controller, modes 0 to 3 | 1 | 11 | `cocotbext-spi`, sigrok |
+| SPI device, modes 0 to 3 | 1 | 15 | `cocotbext-spi`, sigrok |
+| I2C controller and device | 1 each | 38, 25 | `cocotbext-i2c`, sigrok |
+| JTAG and SWD adapters | 2, 1 | 7, 40 | target models written for this project, sigrok |
+| CAN, with arbitration and acknowledge | 2 | 67 | sigrok |
+| Low-speed USB, IN endpoint | 1 | 57 | sigrok, host model written for this project |
+| **Inline** SPI sensor, CRC-8 | 2 | 19 | sigrok and a gapless controller written for this project |
+| **Inline** I2C sensor, CRC-8 | 2 | 27 | `cocotbext-i2c`, sigrok |
+| **Inline** Modbus over UART, CRC-16 | 1 | 44 | `cocotbext-uart` |
+
+Not covered: CAN error frames, USB control transfers and therefore enumeration, Ethernet.
+
+UART, SPI and I2C were planned from the start. JTAG and SWD were written later and needed no change to the lanes.
+CAN and USB came last and led to three changes, so they show what the design grew into, not what it could do untouched.
+
+## Verification
+
+**Every clock against a model.** `tools/model.py` is a separate description of the chip in Python. Random programs and
+random pin activity run on both, and all pins and lane registers must agree on every clock.
+
+**Judges that share no code with the chip.** A model written by the same author can repeat the author's mistake. So
+protocol output is also read by sigrok's decoders and by published device models. This caught what the model could
+not: in USB, clock recovery followed the lane's *own* output, bits came out 7% too long, and chip and model agreed
+perfectly. sigrok reported an unknown packet.
+
+**Proofs on the Verilog** ([formal/](formal), a few seconds):
+
+| Proved | For |
+|---|---|
+| An unedited line is a pure delay | every program that only passes bits, on push-pull lines in wire mode |
+| The outgoing checksum is valid exactly when the incoming one was | every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding |
+| Both halves of a cut I2C line are released within 3 clocks after the devices let go | every input |
+| An open-drain pin is never driven high | the whole chip, every state |
+
+A `cover` run shows that the checksum proof is not empty, and breaking the design on purpose makes each proof fail.
+
+**Planted bugs.** `test/planted.py` changes one operator or constant at random and asks whether anything notices.
+Of 40 fresh bugs, the lockstep test found 36 and the protocol tests 2 more. Two were missed. One only writes a word to
+an empty memory during reset. The other showed that no test ever read a program back, and writing that test uncovered
+a real fault: the host received every program word one position late. Both the fault and the gap are closed, so a
+repeat of these 40 would find 39. An earlier round of 40, used to improve the tests, went from 38 to 39 the same way.
+
+**Faults the tests found in this design**, besides the USB one: two halves of a cut I2C line keeping each other low
+for ever, an echo circulating between them, and a FIFO read that raced a write.
+
+## Limits, from simulation
+
+- Inline delay: three clocks, 34 to 50 ns at 60 MHz, plus the pads. The SPI edit above, which first has to recognise a
+  command, is correct up to 4.5 MHz without pauses; passing bits only, up to 7 MHz with a sensor that needs 20 ns.
+- An edit can only depend on bits that have already passed, and can never change the length of a frame. That excludes
+  edits on lines with stuff bits; the assembler refuses them.
+- Attached in the middle of a UART frame, the chip may damage that one frame.
+
+## Run it
+
+    pip install -r test/requirements.txt        # and Icarus Verilog, sigrok-cli
+    make -C test
+    python3 tools/asm.py programs/uart.s        # the words to send to the chip
+    cd formal && sby -f splice.sby              # OSS CAD Suite
+
+## Earlier work
+
+Changing bus traffic in line is not new. NCC Group's [TPM Genie](https://github.com/nccgroup/TPMGenie) does it on I2C
+with a microcontroller, and updating a checksum from the change alone is how routers treat IP headers
+([RFC 1624](https://www.rfc-editor.org/rfc/rfc1624)). Another entry in this contest, JANUS, is announced as an
+interposer; on 28 December 2026 its repository held no design yet. What this project adds is one bit rule that covers
+both emulating and editing, and an in-flight CRC repair that is proved for every polynomial up to 32 bits.
+
+Built on Tiny Tapeout's IHP template and SRAM example, including Ken Pettit's power-stripe step (Apache-2.0).
+
+## Use of AI
+
+Claude Code wrote the Verilog, model, assembler, tests, proofs and documents, working from the contest announcement
+and choices made by the entrant. That is why the verification leans on judges that do not come from the same author:
+third-party decoders and device models, a proof engine, and planted bugs.
+
+Licence: Apache-2.0.

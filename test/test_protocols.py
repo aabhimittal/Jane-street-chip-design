@@ -226,3 +226,20 @@ there:  mov  fifo sr
     assert dut.pin[1].uo.value == 0, "halt must hold"
     word = (await b.read(asm.FIFO, 0, 0x80))[0]
     assert word >> 8 & 7 == 0, "nothing is sent after halt"
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def program_memory(dut):
+    """The host reads a program back without changing it, and cannot overwrite one that runs."""
+    b = Bench(dut)
+    await b.reset()
+    words = [0x0000, 0xffff, 0xa5c3, 0x1234]
+    # The address wraps from 0xff to 0. One word more than is read, because the port fetches one ahead.
+    await b.write(asm.PROG, 7, 0xfd, words + [0])
+    for _ in range(2):
+        assert await b.read(asm.PROG, 7, 0xfd, 4) == words
+    program = asm.Program(".lane 7\nloop: jmp loop\nnop")
+    await b.load(program)
+    await b.write(asm.PROG, 7, 0, [0x5555] * 4)
+    await b.write(asm.CTL, 0, 0, [0])
+    assert await b.read(asm.PROG, 7, 0) == program.lanes[7].words[:1]

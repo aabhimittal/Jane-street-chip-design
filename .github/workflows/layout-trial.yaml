@@ -14,10 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: base8, lanes: 8, set: '{}'}
-          - {name: pad2,  lanes: 8, set: '{"GPL_CELL_PADDING": 2, "DPL_CELL_PADDING": 2}'}
-          - {name: pad4,  lanes: 8, set: '{"GPL_CELL_PADDING": 4, "DPL_CELL_PADDING": 2, "PL_TARGET_DENSITY_PCT": 70}'}
-          - {name: six,   lanes: 6, set: '{"GPL_CELL_PADDING": 2, "DPL_CELL_PADDING": 2}'}
+          # Metal2 holds every cell pin, so through-wiring is pushed up to Metal4
+          - {name: eight, lanes: 8, set: '{"GPL_CELL_PADDING": 2, "DPL_CELL_PADDING": 2, "GRT_LAYER_ADJUSTMENTS": [0, 0.8, 0, 0.15, 0]}'}
+          - {name: six,   lanes: 6, set: '{"GPL_CELL_PADDING": 2, "DPL_CELL_PADDING": 2, "GRT_LAYER_ADJUSTMENTS": [0, 0.8, 0, 0.15, 0]}'}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
