@@ -34,6 +34,9 @@ jobs:
       - name: Check what the browser demo runs
         run: python3 demo/run.py
 
+      - name: Prove the limiter for every number and every pair of limits
+        run: python3 formal/limiter.py
+
       - name: Test Summary
         uses: test-summary/action@v2.6
         with:
