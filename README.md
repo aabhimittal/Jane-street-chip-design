@@ -89,7 +89,7 @@ command:
 | **Inline** SPI flash guard: "write enable" arrives as "write disable" | 1 | 17 | sigrok, flash model written for this project |
 | **Inline** I2C sensor, CRC-8 | 2 | 27 | `cocotbext-i2c`, sigrok |
 | **Inline** Modbus over UART (8N1), CRC-16 | 1 | 46 | `cocotbext-uart`, sigrok |
-| DMX512, MDIO writes, PS/2 keyboard, [written by an AI model](#can-someone-else-program-it) | 1 each | see [`by_ai`](programs/by_ai) | sigrok |
+| DMX512, MDIO writes, PS/2 keyboard, I2S audio, [written by an AI model](#can-someone-else-program-it) | 1 each | see [`by_ai`](programs/by_ai) | sigrok |
 
 Not covered: CAN error frames, USB control transfers and therefore enumeration, Ethernet.
 
@@ -118,15 +118,19 @@ tests. After a wrong answer they saw what sigrok read from the pins, and could t
 | Protocol | Nemotron 3 Ultra | Qwen4 35B |
 |---|---|---|
 | DMX512, stage lighting | works, 1st try | works, 1st try |
-| MDIO, control of an Ethernet PHY | works, 3rd try | no answer within 10 minutes |
-| PS/2 keyboard | works, 3rd try | no answer within 10 minutes |
-| I2S, digital audio | four wrong tries | no answer within 10 minutes |
-| LIN, car bus with a computed checksum | four wrong tries | no answer within 10 minutes |
+| MDIO, control of an Ethernet PHY | works, 3rd try | no answer |
+| PS/2 keyboard | works, 3rd try | no answer |
+| I2S, digital audio | 5 wrong tries; with the corrected guide it works, 4th try | no answer |
+| LIN, car bus with a computed checksum | 5 wrong tries, 10 more with the corrected guide | no answer |
 
-Interim result, further tries are running. I2S and LIN are possible on the chip: a corrected version of an I2S attempt and
-a LIN program of our own pass the same check. The failures were useful. They showed that the guide never said that
-registers hold 8 bits and that `add` drops the carry, which it now does. Two models and five protocols are an anecdote,
-not a benchmark.
+"No answer" means no program within ten minutes, five times in a row; one of those twenty tries ended with a broken
+connection. Left out is a first run that our script cut short after two wrong PS/2 tries and one wrong I2S try.
+
+The failures were worth more than the successes. The guide never said that registers hold 8 bits and that `add` drops the
+carry, so the first LIN programs looked for a carry that cannot be there. It says so now, and later programs computed the
+checksum correctly. Two of them failed only because they began a frame before the host had supplied its bytes, which our
+first feedback did not make clear; a last run with better feedback failed as well. LIN does fit the chip: a program of our
+own with 54 instructions passes the same check. Two models and five protocols are an anecdote, not a benchmark.
 
 The programs that work are in [`programs/by_ai`](programs/by_ai), unedited, and run on the Verilog in `test/test_guide.py`.
 
