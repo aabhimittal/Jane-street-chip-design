@@ -33,9 +33,9 @@ async def record(dut, name, data, us, **nets):
 async def dmx512(dut):
     """Stage lighting, E1.11: two packets of a start code and three channels."""
     rec = await record(dut, "dmx512", [0, 0x55, 0, 0xaa, 0, 7, 0x80, 254], 800, tx=dut.pin[1].uo)
-    read = lambda row: rec.decode("uart:rx=tx:baudrate=250000:stop_bits=2.0,dmx512", row)
-    assert read("startcode") == ["STARTCODE 0"] * 2
-    assert [int(v.split(": ")[1]) for v in read("databyte")] == [0x55, 0, 0xaa, 7, 0x80, 254]
+    # sigrok's UART decoder: its DMX512 decoder differs between versions, and the released one needs 512 channels
+    got = rec.decode("uart", "rx-data", rx="tx", baudrate=250000, stop_bits="2.0")
+    assert got == ["00", "00", "55", "00", "AA", "00", "00", "07", "80", "FE"], got        # a break reads as 00
     levels = runs(rec.data, 0)
     breaks = [i for i, (v, n) in enumerate(levels) if not v and n > 60]
     assert len(breaks) == 2 and all(levels[i][1] >= 92 and levels[i + 1][1] >= 12 for i in breaks), levels
