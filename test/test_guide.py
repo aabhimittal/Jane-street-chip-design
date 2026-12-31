@@ -65,3 +65,14 @@ async def ps2(dut):
         assert rec.decode("ps2", "word", clk="clk", data="dat")[0] == f"Data: {key:02x}"
         assert rec.decode("ps2", "parity-ok", clk="clk", data="dat"), f"parity of {key:02x}"
         assert steady(rec.data, 1, 0, 300, 300, (1, 0)), "data changes near a falling clock"
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def i2s(dut):
+    """Digital audio without gaps, 16 bits, left and right."""
+    samples = [0x12, 0x34, 0xab, 0xcd, 0x80, 0x01, 0x7f, 0xfe, 0xff, 0, 0, 0xff]
+    rec = await record(dut, "i2s", samples, 200, sd=dut.pin[1].uo, sck=dut.pin[2].uo, ws=dut.pin[3].uo)
+    read = lambda row: rec.decode("i2s", row, sck="sck", ws="ws", sd="sd")
+    assert [int(v.split(": ")[1], 16) for v in read("left")] == [0x1234, 0x8001, 0xff00]
+    assert [int(v.split(": ")[1], 16) for v in read("right")] == [0xabcd, 0x7ffe, 0x00ff]
+    assert steady(rec.data, 1, 0, 6, 6) and steady(rec.data, 1, 2, 6, 6), "data changes near a rising clock"
