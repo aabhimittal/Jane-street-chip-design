@@ -39,3 +39,29 @@ async def dmx512(dut):
     levels = runs(rec.data, 0)
     breaks = [i for i, (v, n) in enumerate(levels) if not v and n > 60]
     assert len(breaks) == 2 and all(levels[i][1] >= 92 and levels[i + 1][1] >= 12 for i in breaks), levels
+
+
+def steady(data, clock, line, before, after, edge=(0, 1)):
+    """The data sheet rule: the line does not change this many clocks before and after each such edge of the clock."""
+    c, d = ([v >> i & 1 for v in data] for i in (clock, line))
+    return all(len(set(d[t - before:t + after])) == 1 for t in range(before, len(c)) if (c[t - 1], c[t]) == edge)
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def mdio(dut):
+    """Management of an Ethernet PHY, IEEE 802.3 clause 22: three register writes."""
+    rec = await record(dut, "mdio", [1, 0, 0x12, 0x34, 31, 21, 0xff, 0, 5, 2, 0xa5, 0x5a], 200,
+                       mdio=dut.pin[1].uo, mdc=dut.pin[2].uo)
+    got = [v for v in rec.decode("mdio", "decode", mdc="mdc", mdio="mdio") if v.startswith("WRITE")]
+    assert got == ["WRITE: 1234 PHYAD: 01 REGAD: 00", "WRITE: FF00 PHYAD: 31 REGAD: 21", "WRITE: A55A PHYAD: 05 REGAD: 02"], got
+    assert steady(rec.data, 1, 0, 6, 6), "data changes near a rising clock"
+
+
+@cocotb.test(timeout_time=12, timeout_unit="ms")
+async def ps2(dut):
+    """The device side of a PS/2 keyboard. The released sigrok reads only the first byte of a recording correctly."""
+    for key in (0x1c, 0xf0, 0, 0xff, 0x01):
+        rec = await record(dut, "ps2", [key, 0x5a], 2200, dat=dut.pin[1].uo, clk=dut.pin[2].uo)
+        assert rec.decode("ps2", "word", clk="clk", data="dat")[0] == f"Data: {key:02x}"
+        assert rec.decode("ps2", "parity-ok", clk="clk", data="dat"), f"parity of {key:02x}"
+        assert steady(rec.data, 1, 0, 300, 300, (1, 0)), "data changes near a falling clock"

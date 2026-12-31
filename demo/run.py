@@ -249,6 +249,10 @@ def free(text, data, clocks, kind=""):
     seen, line, uo, left = {pin: [] for pin in names}, 0xff, 2, 0
     trace, answers, host = {n: [] for n in program.lanes}, [], chip.lanes[first]
     loop, t, lanes, before = 0 in names, -1, [chip.lanes[n] for n in program.lanes], None
+    for _ in range(4):                                      # the host starts the lanes when the pins have settled
+        chip.step(0xf0 | (uo << 2 & 8 if loop else 8), line, 0)
+        uo, out, oe = chip.outputs()
+        line = out & oe | ~oe & 0xff
     while t + 1 < clocks:
         t += 1
         pins = uo, line
