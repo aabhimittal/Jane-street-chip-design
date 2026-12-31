@@ -153,6 +153,16 @@ def decode(kind, seen, bit):
                 t += int(bit * 9.5)
             t += 1
         return out
+    if kind == "dmx512":
+        level, out, ends, start = seen["uo1"], [], [], 0
+        for t in range(1, len(level)):
+            if level[t] < level[t - 1]:
+                start = t
+            elif level[t] > level[t - 1] and t - start >= 88 * 60:      # the shortest break a receiver has to accept
+                ends.append((start, t))
+        for (_, end), (stop, _) in zip(ends, ends[1:] + [(len(level), 0)]):
+            out += ["break"] + decode("uart", {"uo1": level[end:stop]}, bit)
+        return out
     if kind == "spi":
         d, c, cs = seen["uo1"], seen["uo2"], seen["uo3"]
         bits = [d[t] for t in range(1, len(c)) if c[t] > c[t - 1] and not cs[t]]
@@ -304,13 +314,14 @@ if __name__ == "__main__":
             ("ws2812", "ws2812", [0xa5, 0, 0xff], [0xa5, 0, 0xff], []),
             ("uart", "uart", b"Hi!", list(b"Hi!"), list(b"Hi!")),
             ("spi", "spi_controller_mode0", [2, 0xa5, 0x3c, 0x0f], [0xa5, 0x3c, 0x0f], [0xa5, 0x3c, 0x0f]),
-            ("i2c", "i2c_controller", [0x90, 0, 0x55], ["start", 0x90, "refused", "stop"], [0])):
+            ("i2c", "i2c_controller", [0x90, 0, 0x55], ["start", 0x90, "refused", "stop"], [0]),
+            ("dmx512", "by_ai/dmx512", [0, 255, 59, 31, 0, 1], ["break", 0, 255, 59, 31, "break", 0, 1], [])):
         r = free(read(name), data, 40000, kind)
         assert r["done"] and r["decoded"] == decoded and r["answers"] == answers, (name, r["decoded"], r["answers"])
     file = vcd([dict(name="Sensor sends", first=1, flips=[60, 120])], 180)
     assert file.endswith("#0\n1!\n#1000000\n0!\n#2000000\n1!\n#3000000\n"), file
     assert loading(Program(text)).splitlines()[-1] == "c000 0003", loading(Program(text))
-    for path in programs.glob("*.s"):
+    for path in programs.rglob("*.s"):
         for lane in listing(Program(path.read_text()), path.read_text()).values():
             assert all(len(line[3]) > 3 for line in lane), path
     assert explain(0x8000 | 8 << 10 | 7 << 7, True).startswith("For 8 bits: flip it where the checksum")
