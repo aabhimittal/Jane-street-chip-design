@@ -188,7 +188,7 @@ Built with the Tiny Tapeout flow on 8x4 tiles, half full: 28,683 cells and eight
 | Setup time to spare, at 62.5 MHz | 0.8 ns slow corner (1.08 V, 125 °C), 5.3 ns typical |
 | Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.27 ns typical |
 | Tiny Tapeout precheck | passes |
-| Protocol tests on the final gates, without wire delays | all 46 pass, whether flip-flops power up as 0, as 1 or as a random mix |
+| Protocol tests on the final gates, without wire delays | all 55 pass, whether flip-flops power up as 0, as 1 or as a random mix |
 
 Not perfect: 54 pins see slower edges and 20 cells drive more load than the library recommends. 48 of those pins are
 SRAM data inputs, which are steady long before they are used.
