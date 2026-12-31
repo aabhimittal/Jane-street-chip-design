@@ -4,135 +4,306 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Splice chip demo</title>
-<meta name="claude:search" content="Interactive demo of Splice, a programmable protocol chip that sits inside a live bus. Change a sensor reading in flight, watch the bits and the repaired checksum, then edit and run chip programs. Dark blue band with signal waveforms, like a logic analyser.">
+<meta name="claude:search" content="Interactive demo of Splice, a programmable protocol chip that sits inside a live bus. Slide a thermometer and see the chip replace or limit its reading in flight, protect a flash chip, light LEDs and send text, then step through the chip's program with every instruction explained. Dark blue bands with waveforms, like a logic analyser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Mono&family=Red+Hat+Text:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#101a35,#e8edfa);--band:#0b1f4b;--hot:light-dark(#c70d53,#ff5c95);--line:light-dark(#c5cde0,#33436f)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#101a35,#e8edfa);--band:#0b1f4b;--hot:light-dark(#c70d53,#ff5c95);--line:light-dark(#c5cde0,#33436f);--soft:light-dark(#eef1f8,#14224a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
 section{padding:clamp(28px,4vw,56px) max(5vw,16px)}section>*{max-width:1240px;margin-inline:auto}
-.band{background:var(--band);color:#fff;--ink:#fff;--hot:#ff5c95;--line:#4a5f97;color-scheme:dark}
+.band{background:var(--band);color:#fff;--ink:#fff;--hot:#ff5c95;--line:#4a5f97;--soft:#16306b;color-scheme:dark}
 h1,h2{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin-block:0 14px}h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3vw,36px)}
-p{max-width:68ch;margin-block:0 16px}section>p{max-width:1240px}section>p>span{display:block;max-width:68ch}
-.scroll{overflow-x:auto}svg{display:block;width:100%;min-width:640px}
-svg text{fill:var(--ink);font:600 14px "Red Hat Text",sans-serif}svg .b{font-weight:400}
+p{margin-block:0 16px}section>p>span{display:block;max-width:68ch}
+.scroll{overflow-x:auto}svg{display:block}
 form{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;margin-block:20px}
-label{display:grid;gap:4px;font-weight:600;font-size:15px}label.c{display:flex;gap:10px;align-items:center;min-height:44px}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}
 input,select,button,textarea{font:16px "Red Hat Text",system-ui,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:6px;min-height:44px;padding:8px 12px}
-option{color:#101a35;background:#fff}input[type=number]{width:130px}input[type=checkbox]{width:22px;min-height:22px;accent-color:#e0115f}
-button{background:#e0115f;border-color:#e0115f;color:#fff;font-weight:600;cursor:pointer;padding-inline:22px}button:disabled{opacity:.5;cursor:wait}
-:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px 40px}.two b{display:block;font:700 clamp(28px,4vw,44px)/1.1 "Red Hat Display",sans-serif}.two .hot b{color:var(--hot)}
-.edit{display:grid;grid-template-columns:3fr 2fr;gap:28px}textarea,pre{font:14px/1.5 "Red Hat Mono",ui-monospace,monospace}
-textarea{width:100%;height:380px;resize:vertical;white-space:pre;overflow:auto}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-a{color:var(--hot)}.err{color:var(--hot);font-weight:600}
-@media(max-width:760px){.edit{grid-template-columns:1fr}textarea{height:300px}}
+option{color:#101a35;background:#fff}input[type=range]{width:100%;padding:0;border:0;accent-color:#e0115f}input[type=color]{width:56px;padding:4px}
+button{font-weight:600;cursor:pointer}button.go{background:#e0115f;border-color:#e0115f;color:#fff;padding-inline:22px}button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}[hidden]{display:none!important}
+fieldset{border:0;padding:0;margin-block:0 12px}legend{padding:0;font-weight:600;margin-bottom:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.pills label{display:block;position:relative;cursor:pointer}
+.pills input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.pills span{display:block;padding:10px 16px;border:1.5px solid var(--line);border-radius:6px}.pills :checked+span{background:#fff;border-color:#fff;color:#0b1f4b}.pills :focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
+.scene{display:grid;grid-template-columns:minmax(0,5fr) minmax(24px,2fr) minmax(0,5fr) minmax(24px,2fr) minmax(0,5fr);margin-block:20px 24px;align-items:start}
+.scene>div{display:grid;gap:6px;justify-items:center;text-align:center;font-size:15px;line-height:1.35}
+.scene b{font:700 clamp(21px,4.4vw,44px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap}.scene svg{height:150px;max-width:100%}.scene .no b{text-decoration:line-through;opacity:.6}
+.scene .wire{position:relative;height:150px;align-content:center}.wire::before{content:"";position:absolute;inset:50% -26% auto;border-top:3px solid var(--ink)}
+.wire i{position:relative;font:700 18px "Red Hat Mono",monospace;background:#fff;color:#0b1f4b;border-radius:50%;width:32px;height:32px;line-height:32px}.wire i.hot{background:#e0115f;color:#fff}
+.range{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 32px;margin-bottom:24px}.range output{color:var(--hot)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px 20px;margin-bottom:20px}
+.strip p{margin:0 0 4px;font-size:15px}.strip div div{display:grid;grid-template-columns:repeat(8,1fr);cursor:pointer}
+.strip i{font:15px/28px "Red Hat Mono",monospace;text-align:center;border:1px solid var(--line);margin:0 -1px -1px 0}.strip i.hot{background:#e0115f;color:#fff}.strip i.on{outline:3px solid #fff;outline-offset:-1px;z-index:1;position:relative}
+.play{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.play input{flex:1 1 200px}.play button{min-width:44px;padding-inline:12px}
+.say{min-height:3.1em;font-weight:600}
+.wave{display:grid;grid-template-columns:auto 1fr;gap:12px}.wave>div:first-child{font:600 14px "Red Hat Text",sans-serif;position:relative;width:clamp(76px,12vw,130px)}.wave span{position:absolute;left:0;line-height:1.1}
+svg text{fill:var(--ink);font:14px "Red Hat Text",sans-serif}
+.code{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px 32px;margin-top:22px}
+.code p{margin:0 0 6px}.code p span{font:14px "Red Hat Mono",monospace;display:block}
+.code ol{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;border-block:1.5px solid var(--line);position:relative}
+.code li{display:grid;grid-template-columns:2.6em minmax(0,5fr) minmax(0,6fr);gap:10px;padding:5px 8px;font-size:15px;line-height:1.35}.code li>*{overflow-wrap:anywhere}.code code{font:14px/1.45 "Red Hat Mono",monospace}
+.code li.on{background:#e0115f;color:#fff}
+.flash{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px;margin-top:20px}.flash b{display:block;font:700 clamp(24px,3vw,34px)/1.2 "Red Hat Display",sans-serif}
+.cells{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin-block:10px}.cells i{aspect-ratio:1;background:#2f6fd6;border-radius:2px}.gone .cells i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}.gone b{color:var(--hot)}
+#log{font:15px/1.6 "Red Hat Mono",monospace;margin:14px 0 0;padding:0;list-style:none;min-height:4.8em}
+.leds{display:flex;flex-wrap:wrap;gap:14px}.leds i{width:56px;height:56px;border-radius:50%;border:2px solid var(--line)}
+#read{display:block;font:700 clamp(22px,3vw,34px)/1.3 "Red Hat Display",sans-serif;overflow-wrap:anywhere}
+.soft{background:var(--soft);padding:16px 20px;border-radius:6px;margin-bottom:22px}.soft p{margin:6px 0 0}
+textarea,pre{font:14px/1.5 "Red Hat Mono",ui-monospace,monospace}textarea{width:100%;height:330px;resize:vertical;white-space:pre;overflow:auto}pre{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
+a{color:var(--hot)}.err{color:var(--hot);font-weight:600}summary{cursor:pointer;font-weight:600;padding-block:10px}
+@media(max-width:600px){.code li{grid-template-columns:2em 1fr}.code li>:last-child{grid-column:2}.scene svg,.scene .wire{height:110px}.scene{font-size:14px}.wire i{width:26px;height:26px;line-height:26px;font-size:15px}}
 </style>
 </head>
 <body>
 <section class="band">
 <h1>Change a sensor's answer while it travels</h1>
-<p><span>Splice is cut into the wire between a sensor and its controller. It lets most bits through, replaces the reading, and corrects the checksum so the controller accepts it. Pink marks every bit it changed. Thin spikes right after a clock edge are real: for a moment the old bit meets the new edit. The controller reads half a bit later.</span></p>
-<div class="scroll"><svg id="w1" height="236" role="img" aria-label="Waveforms of the clock, the sensor's line and the controller's line"></svg></div>
-<form id="f1">
-<label for="old">Sensor measures (°C)<input id="old" type="number" min="-45" max="130" step="0.1" value="21.5"></label>
-<label for="new">Splice makes it (°C)<input id="new" type="number" min="-45" max="130" step="0.1" value="85"></label>
-<label for="cmd">Controller asks for<select id="cmd"><option value="227">the reading</option><option value="229">something else</option></select></label>
-<label class="c" for="bad"><input id="bad" type="checkbox">Damage a checksum bit on the sensor's side</label>
-</form>
-<div class="two"><div>Sensor sent<b id="a">21.5 °C</b><span id="ac"></span></div><div class="hot">Controller received<b id="z">85.0 °C</b><span id="zc"></span></div></div>
+<p><span>Splice is a chip cut into the wire between a sensor and the computer that reads it. Each bit is passed on, or changed, 50 nanoseconds after it arrives. Pick an experiment and move the sliders.</span></p>
+<fieldset><legend>Experiment</legend><div class="pills" id="exps"></div></fieldset>
+<p class="say" id="tell" role="status"></p>
+<div class="scene">
+<div><svg viewBox="0 0 60 150" aria-hidden="true"><path d="M22 20a8 8 0 0 1 16 0v84a20 20 0 1 1-16 0z" fill="#fff"/><path id="m1" fill="#e0115f"/><circle cx="30" cy="122" r="14" fill="#e0115f"/></svg>Sensor measured<b id="a">21.5 °C</b><span id="ac"></span></div>
+<div class="wire"><i id="wa">0</i></div>
+<div><svg viewBox="0 0 150 150" aria-hidden="true"><path d="M20 45v-14M42 45v-14M64 45v-14M86 45v-14M108 45v-14M130 45v-14M20 105v14M42 105v14M64 105v14M86 105v14M108 105v14M130 105v14" stroke="#aebbdc" stroke-width="7"/><path d="M4 42h142v66H4z" fill="#1c2b57"/><path d="M4 42h142v8H4z" fill="#3a4d86"/><path d="M4 100h142v8H4z" fill="#101b3b"/><circle cx="18" cy="75" r="5" fill="#3a4d86"/><text x="80" y="82" text-anchor="middle" style="font:700 22px 'Red Hat Display',sans-serif">Splice</text></svg>Right now<b id="job" style="font-size:clamp(17px,2.4vw,26px)">passing</b></div>
+<div class="wire"><i id="wb">0</i></div>
+<div id="ctl"><svg viewBox="0 0 60 150" aria-hidden="true"><path d="M22 20a8 8 0 0 1 16 0v84a20 20 0 1 1-16 0z" fill="#fff"/><path id="m2" fill="#e0115f"/><circle cx="30" cy="122" r="14" fill="#e0115f"/></svg>Computer received<b id="z">85.0 °C</b><span id="zc"></span></div>
+</div>
+<div class="range">
+<label for="old"><span>Sensor measures <output id="oldv"></output></span><input id="old" type="range" min="-45" max="130" step="0.5" value="21.5"></label>
+<label for="new" id="newl"><span>Splice makes it <output id="newv"></output></span><input id="new" type="range" min="-45" max="130" step="0.5" value="85"></label>
+<label for="lo" id="lol"><span>Never below <output id="lov"></output></span><input id="lo" type="range" min="-45" max="130" step="0.5" value="0"></label>
+<label for="hi" id="hil"><span>Never above <output id="hiv"></output></span><input id="hi" type="range" min="-45" max="130" step="0.5" value="60"></label>
+</div>
+<p><span>The 32 bits of the answer: top row from the sensor, bottom row to the computer. Pink bits were changed. Click one to go there.</span></p>
+<div class="strip" id="strip"></div>
+<div id="p1"></div>
 </section>
 <section>
-<h2>Teach it another protocol</h2>
-<p><span>The hardware never changes, only the program. Pick one, edit it and run it. A mistake is explained by the assembler, with its line.</span></p>
-<form id="f2">
-<label for="pick">Program<select id="pick"></select></label>
-<label for="data">Bytes from the host (hex)<input id="data" value="a5 3c 0f" autocomplete="off"></label>
-<button id="go" disabled>Run</button><span id="state" role="status">Loading Python…</span>
-</form>
-<div class="edit"><textarea id="src" spellcheck="false" aria-label="Program text"></textarea><div><p><b>Words loaded into the chip</b></p><pre id="words"></pre></div></div>
-<div class="scroll" style="margin-top:24px"><svg id="w2" height="60" role="img" aria-label="Waveforms of the chip's pins"></svg></div>
+<h2>Stop a flash chip from being erased</h2>
+<p><span>A flash chip erases only after the command "write enable", 06. Splice, on the wire to the second flash, turns it into "write disable", 04, by changing one bit in flight. Reading still works. Try to erase both: first enable, then erase.</span></p>
+<form id="f3"><button data-op="3" disabled>Read (03)</button><button data-op="6" disabled>Write enable (06)</button><button data-op="199" disabled>Erase everything (c7)</button><button data-op="-1" disabled>Start again</button></form>
+<div class="flash"><div id="fa">Wired straight to the computer<div class="cells"></div><b></b></div><div id="fb">Behind Splice<div class="cells"></div><b></b></div></div>
+<ol id="log" role="status"></ol>
 </section>
 <section class="band">
+<h2>Teach it another protocol</h2>
+<p><span>The hardware never changes, only the program. Give it something to send, and see what is read back from the pins by a separate decoder. A wire connects output uo1 to input ui3, so the chip can also hear itself.</span></p>
+<form id="f2">
+<label for="pick">Program<select id="pick"></select></label>
+<label for="c0" id="colours"><span id="cl"></span><span><input type="color" id="c0" value="#ff3b1f"> <input type="color" id="c1" value="#22c55e" aria-label="Second LED"> <input type="color" id="c2" value="#2f6fff" aria-label="Third LED"></span></label>
+<label for="msg" id="msgl">Text to send<input id="msg" value="Hi!" maxlength="8" autocomplete="off"></label>
+<label for="data">Bytes from the host (hex)<input id="data" autocomplete="off"></label>
+<button class="go" id="go" disabled>Run</button><span id="state" role="status">Loading Python…</span>
+</form>
+<p id="by" hidden><span>Nemotron 3 Ultra, an AI model that had never seen this chip, wrote this program from the programming guide and two examples. It worked at the first try and is shown as written.</span></p>
+<div class="soft"><span id="readl">Read back from the pins</span><div class="leds" id="leds"></div><b id="read"></b><p id="heard"></p></div>
+<p><button id="try" type="button"></button> <button id="undo" type="button" hidden>Undo my edits</button></p>
+<textarea id="src" spellcheck="false" aria-label="Program text"></textarea>
+<div id="p2" style="margin-top:22px"></div>
+<p style="margin-top:22px"><button id="vcd" type="button">Save waveform (VCD)</button> <button id="hex" type="button">Save words to load</button></p>
+<details><summary>The words the host sends over SPI to load this program</summary><pre id="words"></pre></details>
+</section>
+<section>
 <h2>What is real here</h2>
-<p><span>Your browser runs the project's own assembler and its clock-by-clock Python model, unchanged. The project's tests compare that model with the Verilog on every clock. It is a simulation: the chip has not been built. The temperature scale, −45 to 130 °C over 16 bits, is an example.</span></p>
+<p><span>Your browser runs the project's own assembler and its clock-by-clock Python model, unchanged. The project's tests compare that model with the Verilog on every clock. It is a simulation: the chip has not been built. The flash's own behaviour is simplified here, and the temperature scale, −45 to 130 °C over 16 bits, is an example.</span></p>
+<p><span>Thin spikes right after a clock edge are real: for a moment the old bit meets the new edit. The computer reads half a bit later.</span></p>
 <p><span><a href="https://github.com/aabhimittal/Jane-street-chip-design">Source, tests and proofs</a> · <a href="https://github.com/aabhimittal/Jane-street-chip-design/blob/main/docs/isa.md">Programming guide</a> · <a href="https://aabhimittal.github.io/Jane-street-chip-design/gds_render.png">Picture of the layout</a></span></p>
 </section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/brython/3.13.1/brython.min.js" integrity="sha384-xp1nV4XbuJwmCMPurpRbQ64eBbBvE8reFSr54art6us2xsOC1ET1TbCyBr/GrAL5" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/brython/3.13.1/brython_stdlib.min.js" integrity="sha384-W/LPV0vLo/KWGtkmkTEU597+73qdutZtjSDPmxV7VSFDQVsrlUX4akvtCw+KNQI8" crossorigin="anonymous"></script>
 <script>
 {
-const $=i=>document.getElementById(i), AT='https://cdn.jsdelivr.net/gh/aabhimittal/Jane-street-chip-design@c756dd7cd72f795464a48336342092fc3a6b4664/',
-  AT2='https://raw.githubusercontent.com/aabhimittal/Jane-street-chip-design/c756dd7cd72f795464a48336342092fc3a6b4664/';
+const $=i=>document.getElementById(i), REV='c1dc11508c3fc22993716e1694b98a9d4dd87c88',
+  AT='https://cdn.jsdelivr.net/gh/aabhimittal/Jane-street-chip-design@'+REV+'/', AT2='https://raw.githubusercontent.com/aabhimittal/Jane-street-chip-design/'+REV+'/';
 const get=async u=>{const r=await fetch(u); if(!r.ok)throw Error(u+' '+r.status); return r.text()};
-const FILES=['demo/run.py','tools/asm.py','tools/model.py','programs/inline_spi_sensor.s','programs/ws2812.s','programs/uart.s','programs/spi_controller_mode0.s'];
-const MENU={'programs/ws2812.s':['WS2812 LED strip',2200],'programs/uart.s':['UART, 115200 baud',6000],'programs/spi_controller_mode0.s':['SPI controller, mode 0',1800]};
-const FIRST={"rows":[{"name":"Clock","first":0,"flips":[30,60,90,120,150,180,210,240,270,300,330,360,390,420,450,480,510,540,570,600,630,660,690,720,750,780,810,840,870,900,930,960,990,1020,1050,1080,1110,1140,1170,1200,1230,1260,1290,1320,1350,1380,1410,1440,1470,1500,1530,1560,1590,1620,1650,1680,1710,1740,1770,1800,1830,1860,1890,1920]},{"name":"Sensor sends","first":0,"flips":[60,120,180,300,360,420,540,660,900,960,1020,1080,1260,1500,1680,1740,1800,1860,1920]},{"name":"Controller gets","first":1,"flips":[2,62,122,182,302,362,422,483,543,603,903,1083,1143,1203,1263,1323,1443,1502,1503,1623,1682,1742,1743,1802,1803,1862,1922,1923]}],"clocks":1950,"sent":[90,97,71,138],"received":[90,190,43,17],"changed":[8,9,11,12,13,14,15,17,18,20,21,24,27,28,30,31],"bit":60,"sent_ok":true,"received_ok":true};
-const text={}, kept={}; let py, shown={}, last;
-const raw=t=>Math.max(0,Math.min(65535,Math.round((t+45)/175*65535))), deg=b=>((b[1]*256+b[2])/65535*175-45).toFixed(1)+' °C';
-const hex=b=>b.toString(16).padStart(2,'0');
-const draw=(svg,r,marks)=>{
-  const W=svg.clientWidth, L=130, H=62, X=c=>L+c/r.clocks*(W-L-8); let s='';
-  r.rows.forEach((row,i)=>{
-    const y=i*H+(marks?44:14), lv=v=>y+(v?0:28); let v=row.first, d=`M${L} ${lv(v)}`;
-    for(const c of row.flips){d+=`H${X(c)}`;v=1-v;d+=`V${lv(v)}`}
-    const hot=marks&&i==2?r.changed.map(b=>`<rect x="${X(b*r.bit)}" y="${y-5}" width="${X(r.bit)-L}" height="38" fill="#e0115f"/>`).join(''):'';
-    s+=`${hot}<text x="0" y="${y+19}">${row.name}</text><path d="${d}H${X(r.clocks)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
-  });
-  if(marks)['header','high','low','CRC'].forEach((n,i)=>{const x=X(i*8*r.bit);s+=`<path d="M${x} 24V228" stroke="var(--line)"/><text x="${x+6}" y="18" class="b">${n} ${hex(r.sent[i])} → ${hex(r.received[i])}</text>`});
-  if(!marks)svg.setAttribute('height',r.rows.length*H+4);
-  svg.innerHTML=s;
+const SPI='programs/inline_spi_sensor.s', GUARD='programs/flash_guard.s';
+const EXPS={
+  swap:['Replace the reading','The sensor tells the truth, the computer sees another number, and it has no way to notice: the checksum is corrected too.'],
+  limit:['Keep it in a safe range','The number is limited while it is still arriving, top bit first. Inside the range nothing changes at all. Move the sensor past a limit.'],
+  forget:['Forget the checksum','The reading is replaced but the checksum is left alone. The computer adds up, finds a mismatch, and throws the number away.'],
+  noise:['Disturb the wire','A real error hits the wire before Splice. The reading is replaced as usual, yet the checksum stays wrong: Splice never hides a real fault.'],
+  other:['Ask for something else','The computer sent another command. Splice watches for command e3 only, so every bit passes unchanged.']};
+// file: name, most clocks, decoder, [button, text to replace, new text, what to see]
+const MENU={
+  'programs/ws2812.s':['LED strip (WS2812)',30000,'ws2812',['Try: send only seven bits of each byte','load x 7','load x 6','The LEDs count bits, not bytes, so every colour after the first is torn apart.']],
+  'programs/uart.s':['Serial text (UART)',60000,'uart',['Try: send the top bit first','.cfg d0 lsb','.cfg d0','UART sends the lowest bit first. Sender and receiver no longer agree, so the text is garbage.']],
+  'programs/spi_controller_mode0.s':['SPI controller',30000,'spi',['Try: a four times slower clock','.rate 4000000','.rate 1000000','Same bytes, four times the time. Look at the clock line.']],
+  'programs/i2c_controller.s':['I2C controller',30000,'i2c',['Try: the slow I2C speed','.rate 400000 54','.rate 100000 54','Same conversation at a quarter of the speed.']],
+  'programs/by_ai/dmx512.s':['Stage light (DMX512), written by an AI',60000,'dmx512',['Try: a break that is too short','bit  25 zero','bit  15 zero','The long low at the start tells the lamps that a packet begins. At 60 µs instead of 100 they miss it and stay dark.']]};
+const FILES=['demo/run.py','tools/asm.py','tools/model.py','tools/limit.py',SPI,GUARD,...Object.keys(MENU)];
+const FIRST={"rows":[{"name":"Clock","first":0,"flips":[30,60,90,120,150,180,210,240,270,300,330,360,390,420,450,480,510,540,570,600,630,660,690,720,750,780,810,840,870,900,930,960,990,1020,1050,1080,1110,1140,1170,1200,1230,1260,1290,1320,1350,1380,1410,1440,1470,1500,1530,1560,1590,1620,1650,1680,1710,1740,1770,1800,1830,1860,1890,1920]},{"name":"Sensor sends","first":0,"flips":[60,120,180,300,360,420,540,660,900,960,1020,1080,1260,1500,1680,1740,1800,1860,1920]},{"name":"Computer gets","first":1,"flips":[2,62,122,182,302,362,422,483,543,603,903,1083,1143,1203,1263,1323,1443,1502,1503,1623,1682,1742,1743,1802,1803,1862,1922,1923]}],"clocks":1950,"sent":[90,97,71,138],"received":[90,190,43,17],"changed":[8,9,11,12,13,14,15,17,18,20,21,24,27,28,30,31],"bit":60,"sent_ok":true,"received_ok":true};
+const text={}, kept={}; let py, r1, r2;
+const raw=t=>Math.round((t+45)/175*65535), temp=b=>(b[1]*256+b[2])/65535*175-45, deg=t=>t.toFixed(1).replace('-','−')+' °C';
+const hex=b=>b.toString(16).padStart(2,'0'), esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const call=(f,...a)=>{const r=JSON.parse(self[f](JSON.stringify(a)));if(r.error)throw Error(r.error);return r};
+
+// A time slider with its waveform and the program that runs at that moment
+const player=(id,seen)=>{
+  $(id).innerHTML=`<div class="play"><button type="button" id="${id}go">Play</button><button type="button" id="${id}b" aria-label="Previous instruction">◀</button><input type="range" id="${id}t" min="0" value="0" aria-label="Moment in time"><button type="button" id="${id}f" aria-label="Next instruction">▶</button><button type="button" id="${id}m" aria-label="Zoom out">−</button><button type="button" id="${id}p" aria-label="Zoom in">+</button></div><p class="say" id="${id}say"></p><div class="wave"><div id="${id}n"></div><div class="scroll" id="${id}s"><svg id="${id}w" width="100%" role="img" aria-label="Waveforms. The moment shown is set with the slider above."></svg></div></div><div class="code" id="${id}c"></div>`;
+  const q=k=>$(id+k), svg=q('w'), H=54; let r, t=0, zoom=1, timer, lists={};
+  const X=c=>c/r.clocks*svg.clientWidth;
+  const draw=()=>{
+    if(!r)return; const top=r.bit?34:10; let s='';
+    r.rows.forEach((row,i)=>{
+      const y=i*H+top, lv=v=>y+(v?0:26); let v=row.first, d=`M0 ${lv(v)}`;
+      for(const c of row.flips){d+=`H${X(c).toFixed(1)}`;v=1-v;d+=`V${lv(v)}`}
+      if(r.bit&&i==2)s+=r.changed.map(b=>`<rect x="${X(b*r.bit)}" y="${y-5}" width="${X(r.bit)}" height="36" fill="#e0115f"/>`).join('');
+      s+=`<path d="${d}H${X(r.clocks)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+    });
+    const h=r.rows.length*H+top-8;
+    if(r.bit)['header','high','low','CRC'].forEach((n,i)=>{const x=X(i*8*r.bit);s+=`<path d="M${x} 6V${h}" stroke="var(--line)"/><text x="${x+5}" y="16">${n}</text>`});
+    svg.setAttribute('height',h); q('n').style.height=h+'px';
+    svg.innerHTML=s+`<path id="${id}x" stroke="var(--hot)" stroke-width="2"/>`;
+    q('n').innerHTML=r.rows.map((row,i)=>`<span style="top:${i*H+top+5}px">${esc(row.name)}</span>`).join('');
+    show();
+  };
+  const at=l=>r.trace[l].findLast(e=>e[0]<=t)??r.trace[l][0];
+  const show=()=>{
+    q('t').value=t; const x=X(t), box=q('s'); q('x').setAttribute('d',`M${x} 0V${svg.getAttribute('height')}`);
+    if(x<box.scrollLeft||x>box.scrollLeft+box.clientWidth-20)box.scrollLeft=x-60;
+    let now='';
+    for(const l in r.trace??{}){
+      const e=at(l), li=lists[l].children[e[1]], on=lists[l].querySelector('.on');
+      if(on!=li){on?.classList.remove('on');li?.classList.add('on');if(li){const o=lists[l];if(li.offsetTop<o.scrollTop||li.offsetTop+li.offsetHeight>o.scrollTop+o.clientHeight)o.scrollTop=li.offsetTop-80}}
+      q('r'+l).textContent=`sr ${hex(e[2])}  x ${e[3]}  y ${e[4]}  checksum ${e[5].toString(16).padStart(8,'0')}`;
+      now+=(now?' ':'')+`Lane ${l}: ${r.code[l][e[1]]?.[3]??'past the last word'}.`;
+    }
+    q('say').textContent=`${(t/60).toFixed(2)} µs. ${now}`; seen?.(r,t);
+  };
+  const move=n=>{t=Math.max(0,Math.min(r.clocks-1,Math.round(n)));show()};
+  const stop=()=>{cancelAnimationFrame(timer);timer=0;q('go').textContent='Play'};
+  const step=d=>{stop();const all=Object.values(r.trace??{}).flatMap(e=>e.filter((v,i)=>!i||v[1]!=e[i-1][1]).map(v=>v[0]));
+    const n=d>0?Math.min(...all.filter(v=>v>t)):Math.max(...all.filter(v=>v<t)); if(isFinite(n))move(n)};
+  const size=z=>{zoom=Math.max(1,Math.min(32,z));svg.setAttribute('width',zoom*100+'%');draw()};
+  q('t').addEventListener('input',e=>{stop();move(+e.target.value)});
+  q('b').addEventListener('click',()=>step(-1)); q('f').addEventListener('click',()=>step(1));
+  q('m').addEventListener('click',()=>size(zoom/2)); q('p').addEventListener('click',()=>size(zoom*2));
+  svg.addEventListener('click',e=>{stop();move((e.clientX-svg.getBoundingClientRect().left)/svg.clientWidth*r.clocks)});
+  q('go').addEventListener('click',()=>{
+    if(timer)return stop(); if(t>=r.clocks-1)t=0; q('go').textContent='Pause'; let last=performance.now(), pos=t;
+    const tick=n=>{pos+=(n-last)/(14000*Math.sqrt(zoom))*r.clocks;last=n;move(pos);if(t<r.clocks-1)timer=requestAnimationFrame(tick);else stop()}; timer=requestAnimationFrame(tick)});
+  const watch=new ResizeObserver(draw); watch.observe(q('s'));
+  return {move,stop,set:(n,start)=>{
+    const code=JSON.stringify(n.code??{}), same=r&&code==JSON.stringify(r.code??{}); r=n; q('t').max=r.clocks-1; t=Math.min(start??t,r.clocks-1);
+    if(!same){
+      q('c').innerHTML=Object.entries(r.code??{}).map(([l,c])=>`<div><p><b>Lane ${l}</b><span id="${id}r${l}"></span></p><ol tabindex="0" aria-label="Program of lane ${l}">${c.map(v=>`<li><code>${v[0]}</code><code>${esc(v[2])}</code><span>${esc(v[3])}</span></li>`).join('')}</ol></div>`).join('');
+      lists=Object.fromEntries([...$(id).querySelectorAll('ol')].map((o,i)=>[Object.keys(r.code)[i],o]));
+    }
+    draw()}};
 };
-const show1=r=>{
-  last=r; draw($('w1'),r,true); $('a').textContent=deg(r.sent); $('z').textContent=deg(r.received);
-  $('ac').textContent=r.sent_ok?'Checksum valid':'Checksum wrong: the line was disturbed';
-  $('zc').textContent=r.received_ok?'Checksum valid, so the controller believes it':'Checksum still wrong: Splice does not hide a real error';
+
+// First band
+const PART=['Header','High byte','Low byte','Checksum'], bitOf=(b,i)=>b[i>>3]>>7-i%8&1, mode=()=>document.querySelector('#exps :checked').value;
+const mercury=(p,v)=>{const y=100-(v+45)/175*76;p.setAttribute('d',`M25 ${y}h10V120H25z`)};
+const at1=(r,t)=>{
+  const i=Math.min(31,Math.floor(t/r.bit)), hot=r.changed.includes(i);
+  $('wa').textContent=bitOf(r.sent,i); $('wb').textContent=bitOf(r.received,i); $('wb').className=hot?'hot':'';
+  const pc=r.trace?.[0].findLast(e=>e[0]<=t)?.[1], src=r.code?.[0][pc]?.[2]??'';
+  $('job').textContent=/xcrc/.test(src)?'repairing':/shift|zero|one/.test(src)?'replacing':/feed/.test(src)?'comparing':'passing';
+  $('strip').querySelectorAll('.on').forEach(e=>e.classList.remove('on')); $('strip').querySelectorAll(`[data-i="${i}"]`).forEach(e=>e.classList.add('on'));
 };
-const call=(f,...a)=>JSON.parse(self[f](JSON.stringify(a)));
-const go1=()=>{
-  if(!py)return; const n=raw(+$('new').value);
-  const t=text['programs/inline_spi_sensor.s'].replace(/^(\.equ HIGH\s+)\S+/m,'$1'+(n>>8)).replace(/^(\.equ LOW\s+)\S+/m,'$1'+(n&255));
-  show1(call('js_inline',t,+$('cmd').value,raw(+$('old').value),$('bad').checked));
+const p1=player('p1',at1);
+const show1=(r,start)=>{
+  r1=r; const m=mode(), kept=m=='other', a=temp(r.sent), z=temp(r.received);
+  $('a').textContent=deg(a); $('z').textContent=deg(z); mercury($('m1'),a); mercury($('m2'),z);
+  $('ac').textContent=r.sent_ok?'checksum fits':'the wire damaged the checksum'; $('zc').textContent=r.received_ok?'checksum fits: accepted':'checksum wrong: rejected';
+  $('ctl').className=r.received_ok?'':'no';
+  $('tell').textContent=EXPS[m][1];
+  $('strip').innerHTML=PART.map((n,k)=>`<div><p><b>${n}</b> ${hex(r.sent[k])} → ${hex(r.received[k])}</p>${[r.sent,r.received].map((b,row)=>`<div>${[...Array(8).keys()].map(j=>{const i=k*8+j;return `<i data-i="${i}" class="${row&&r.changed.includes(i)?'hot':''}">${bitOf(b,i)}</i>`}).join('')}</div>`).join('')}</div>`).join('');
+  p1.set(r,start);
 };
-const go2=()=>{
-  if(!py)return; $('state').className=''; $('state').textContent='Running…'; setTimeout(run2,30);
+const go1=start=>{
+  const m=mode(), v=i=>+$(i).value; if(v('lo')>v('hi'))$('hi').value=v('lo');
+  for(const i of['old','new','lo','hi'])$(i+'v').textContent=deg(v(i));
+  for(const i of['lol','hil'])$(i).hidden=m!='limit'; $('newl').hidden=m=='limit'||m=='other';
+  if(!py)return; const n=raw(v('new'));
+  let s=text[SPI].replace(/^(\.equ HIGH\s+)\S+/m,'$1'+(n>>8)).replace(/^(\.equ LOW\s+)\S+/m,'$1'+(n&255));
+  if(m=='limit')s=call('js_limit',raw(v('lo')),raw(v('hi'))).text;
+  if(m=='forget')s=s.replace('bit  8 xcrc','bit  8 pass');
+  show1(call('js_inline',s,m=='other'?229:227,raw(v('old')),m=='noise'),start);
 };
+$('exps').innerHTML=Object.entries(EXPS).map(([k,e],i)=>`<label for="x-${k}"><input type="radio" name="exp" id="x-${k}" value="${k}"${i?'':' checked'}><span>${e[0]}</span></label>`).join('');
+let due; const soon=()=>{for(const i of['old','new','lo','hi'])$(i+'v').textContent=deg(+$(i).value);clearTimeout(due);due=setTimeout(()=>{p1.stop();go1()},60)};
+for(const i of['old','new','lo','hi'])$(i).addEventListener('input',e=>{if(i=='hi'&&+$('hi').value<+$('lo').value)$('lo').value=$('hi').value;soon()});
+$('exps').addEventListener('change',()=>{if(mode()=='limit'&&+$('old').value<+$('hi').value)$('old').value=100;p1.stop();go1()});
+$('strip').addEventListener('click',e=>{const i=e.target.dataset.i;if(i){p1.stop();p1.move((+i+.5)*r1.bit)}});
+
+// Flash
+const flash={a:{},b:{}}, NAME={3:'read',4:'write disable',6:'write enable',199:'erase everything'};
+const paint=()=>{for(const k of'ab'){const f=flash[k], e=$('f'+k);e.className=f.gone?'gone':'';e.querySelector('b').textContent=f.gone?'Erased':'Data safe'+(f.on?', writing enabled':'')}};
+$('f3').addEventListener('submit',e=>e.preventDefault());
+$('f3').addEventListener('click',e=>{
+  const op=+e.target.dataset.op; if(!op||!py)return;
+  if(op<0){flash.a={};flash.b={};$('log').textContent='';return paint()}
+  const got=call('js_guard',text[GUARD],op).got;
+  for(const [f,o] of[[flash.a,op],[flash.b,got]]){if(o==6)f.on=1;if(o==4)f.on=0;if(o==199){f.gone||=f.on;f.on=0}}
+  const li=document.createElement('li'); li.textContent=`sent ${hex(op)} ${NAME[op]} → behind Splice ${hex(got)} ${NAME[got]??''}`; if(op!=got)li.className='err';
+  $('log').append(li); while($('log').children.length>3)$('log').firstChild.remove(); paint();
+});
+document.querySelectorAll('.cells').forEach(e=>e.innerHTML='<i></i>'.repeat(48)); paint();
+
+// Playground
+const p2=player('p2'), menu=()=>MENU[$('pick').value];
+const fill=()=>{
+  const k=menu()[2], b=k=='dmx512'?['00',...$('c0').value.match(/\w\w/g)]:k=='ws2812'?['c0','c1','c2'].flatMap(i=>{const c=$(i).value.match(/\w\w/g);return[c[1],c[0],c[2]]}):k=='uart'?[...new TextEncoder().encode($('msg').value)].map(hex):k=='spi'?['02','a5','3c','0f']:['90','00','55'];
+  $('data').value=b.join(' ');
+};
+const WORD={start:'START',stop:'STOP',refused:'nobody answers',acknowledged:'acknowledged'};
 const run2=()=>{
-  const b=$('data').value.trim().split(/[\s,]+/).filter(Boolean).map(x=>parseInt(x,16));
-  if(b.some(x=>!(x>=0&&x<256))){$('state').className='err';$('state').textContent='Bytes must be hex, such as a5 3c';return}
-  const r=call('js_free',$('src').value,b,MENU[$('pick').value][1]);
-  $('state').className=r.error?'err':''; $('state').textContent=r.error||`${r.clocks} clocks, ${(r.clocks/60).toFixed(0)} µs`; if(r.error)return;
-  shown=r; draw($('w2'),r); $('words').textContent=Object.entries(r.words).map(([n,w])=>`lane ${n}: ${w.join(' ')}`).join('\n');
+  const b=$('data').value.trim().split(/[\s,]+/).filter(Boolean).map(x=>/^[0-9a-f]{1,2}$/i.test(x)?parseInt(x,16):NaN), k=menu()[2];
+  const fail=m=>{$('state').className='err';$('state').textContent=m};
+  if(b.some(isNaN))return fail('Bytes must be hex, such as a5 3c');
+  let r; try{r=call('js_free',$('src').value,b,menu()[1],k)}catch(e){return fail(e.message)}
+  r2=r; $('state').className=''; $('state').textContent=`${(r.clocks/60).toFixed(0)} µs of chip time`+(r.done?'':', then stopped');
+  $('leds').innerHTML=''; const d=r.decoded; let s='nothing';
+  if(k=='ws2812'){for(let i=0;i+2<d.length;i+=3){const e=document.createElement('i');e.style.background=`rgb(${d[i+1]},${d[i]},${d[i+2]})`;$('leds').append(e)}s=d.length?'':s}
+  else if(k=='dmx512'){const e=document.createElement('i');e.style.background=d.length>4?`rgb(${d.slice(2,5)})`:'#000';$('leds').append(e);s=d.length?`Break, start code ${d[1]}, channels ${d.slice(2).join(', ')}`:'No packet seen: the lamp stays dark'}
+  else if(k=='uart'&&d.length)s=new TextDecoder().decode(new Uint8Array(d)).replace(/[\0-\x1f]/g,'·');
+  else if(d.length)s=d.map((v,i)=>WORD[v]??(k=='i2c'&&d[i-1]=='start'?`device ${hex(v>>1)}, ${v&1?'read':'write'}`:hex(v))).join(' · ');
+  $('read').textContent=s; $('heard').textContent=r.answers.length?`The chip told the host: ${r.answers.map(hex).join(' ')}`+(k=='i2c'?' (00: nobody has this address)':''):'';
+  $('words').textContent=r.load; p2.set(r);
 };
-const pick=()=>{const p=$('pick').value; $('src').value=kept[p]??text[p]??''};
+const go2=()=>{if(!py)return;p2.stop();$('state').className='';$('state').textContent='Running…';setTimeout(run2,20)};
+const same=()=>{const p=$('pick').value, t=menu()[3]; $('undo').hidden=$('src').value==(text[p]??''); $('try').disabled=!$('src').value.includes(t[1]);};
+const pick=()=>{const p=$('pick').value,k=menu()[2];$('src').value=kept[p]??text[p]??'';$('try').textContent=menu()[3][0];$('colours').hidden=!/ws2812|dmx512/.test(k);$('c1').hidden=$('c2').hidden=k=='dmx512';$('cl').textContent=k=='dmx512'?'Colour of the lamp':'Colours of three LEDs';$('by').hidden=k!='dmx512';$('msgl').hidden=k!='uart';fill();same()};
 $('pick').innerHTML=Object.entries(MENU).map(([p,m])=>`<option value="${p}">${m[0]}</option>`).join('');
-$('src').addEventListener('input',()=>kept[$('pick').value]=$('src').value);
+$('src').addEventListener('input',()=>{kept[$('pick').value]=$('src').value;same()});
 $('pick').addEventListener('change',()=>{pick();go2()});
+$('try').addEventListener('click',()=>{const t=menu()[3];$('src').value=kept[$('pick').value]=$('src').value.replace(t[1],t[2]);same();go2();setTimeout(()=>{if($('state').className!='err')$('state').textContent+=`. ${t[3]}`},60)});
+$('undo').addEventListener('click',()=>{delete kept[$('pick').value];pick();go2()});
+let typed; for(const i of['c0','c1','c2','msg'])$(i).addEventListener('input',()=>{fill();clearTimeout(typed);typed=setTimeout(go2,350)});
 $('f2').addEventListener('submit',e=>{e.preventDefault();go2()});
-$('f1').addEventListener('submit',e=>e.preventDefault()); $('f1').addEventListener('change',go1);
-const again=new ResizeObserver(()=>{if(last)draw($('w1'),last,true);if(shown.rows)draw($('w2'),shown)});
-show1(FIRST); again.observe($('w1'));
+const save=async(filename,data)=>{
+  const d=await self.claude?.use?.('downloads'); if(d)return d.save({filename,data}).catch(()=>{});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([data])); a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),9999)};
+$('vcd').addEventListener('click',()=>r2&&save('splice.vcd',call('js_vcd',r2.rows,r2.clocks).text)); $('hex').addEventListener('click',()=>r2&&save('splice.txt',r2.load+'\n'));
+
+go1(); show1(FIRST,11.5*FIRST.bit); pick();
 (async()=>{
   await Promise.all(FILES.map(async f=>{text[f]=await get(AT+f).catch(()=>get(AT2+f))}));
-  pick();
-  self.sources=JSON.stringify(['tools/asm.py','tools/model.py','demo/run.py'].map(f=>[f.split('/')[1].slice(0,-3),text[f]]));
+  self.sources=JSON.stringify(['tools/asm.py','tools/model.py','tools/limit.py','demo/run.py'].map(f=>[f.split('/')[1].slice(0,-3),text[f]]));
   __BRYTHON__.runPythonSource(`
 import json, sys, types
 from browser import window
 for name, source in json.loads(window.sources):
     sys.modules[name] = types.ModuleType(name)
     exec(source, sys.modules[name].__dict__)
-import run
+import run, limit
 from asm import AsmError
-def js_inline(args): return json.dumps(run.inline(*json.loads(args)))
-def js_free(args):
-    try: return json.dumps(run.free(*json.loads(args)))
-    except AsmError as e: return json.dumps({"error": str(e)})
-    except ValueError: return json.dumps({"error": "The program has no lane"})
-window.js_inline, window.js_free = js_inline, js_free
+def offer(name, f):
+    def g(args):
+        try: return json.dumps(f(*json.loads(args)))
+        except AsmError as e: return json.dumps({"error": str(e)})
+        except ValueError: return json.dumps({"error": "The program has no lane"})
+    setattr(window, name, g)
+offer("js_inline", run.inline)
+offer("js_free", run.free)
+offer("js_guard", lambda *a: {"got": run.guard(*a)})
+offer("js_limit", lambda *a: {"text": limit.limit(*a)})
+offer("js_vcd", lambda *a: {"text": run.vcd(*a)})
 `,'splice');
-  py=true; $('go').disabled=false; go1(); go2();
+  if(!self.js_vcd)throw Error('Python did not start');
+  py=true; $('go').disabled=false; $('f3').querySelectorAll('button').forEach(b=>b.disabled=false); pick(); go1(); go2();
 })().catch(e=>{console.error(e);$('state').className='err';$('state').textContent='Python could not be loaded, so the controls do nothing. The picture above is a stored result.'});
 }
 </script>
