@@ -218,6 +218,17 @@ def guard(text, command):
     return got
 
 
+def still(lane):
+    """(all that a clock can change in a lane except its countdowns, clocks until a countdown acts)"""
+    left = lane.left if lane.cell in ("first", "second") else 1 << 20
+    if lane.late:
+        left = min(left, lane.late[0] - 1)
+    if lane.mute:
+        left = 0                                            # a third countdown, too rare to bother
+    return [v for k, v in vars(lane).items() if k not in ("left", "late", "mcount", "prog", "to_lane", "to_host")] + \
+        [len(lane.to_lane), len(lane.to_host)], left
+
+
 def free(text, data, clocks, kind=""):
     """Any program on its own: a wire from uo1 to ui3, other inputs high, uio pins pulled up, the bytes go to the FIFO of
     the first lane. Ends when that lane waits for more bytes, or after this many clocks."""
@@ -227,8 +238,10 @@ def free(text, data, clocks, kind=""):
     names = {pin: f"uo{pin + 1}" if pin < 7 else f"uio{pin - 7}" for pin in sorted(program.pins)}
     seen, line, uo, left = {pin: [] for pin in names}, 0xff, 2, 0
     trace, answers, host = {n: [] for n in program.lanes}, [], chip.lanes[first]
-    loop = 0 in names
-    for t in range(clocks):
+    loop, t, lanes, before = 0 in names, -1, [chip.lanes[n] for n in program.lanes], None
+    while t + 1 < clocks:
+        t += 1
+        pins = uo, line
         push = {first: data.pop(0)} if data and len(host.to_lane) < 3 else {}
         answers += [lane.to_host[0] for lane in chip.lanes if lane.to_host]
         chip.step(0xf0 | (uo << 2 & 8 if loop else 8), line, run, push, range(8))
@@ -240,6 +253,26 @@ def free(text, data, clocks, kind=""):
         idle = host.busy and host.prog[host.pc] & 0xf1c8 == 0x50c0 and not (host.to_lane or data)
         left = left + 1 if idle else 0
         if left > 900:                                      # time for the last bit, and for a receiver to finish
+            break
+        # Two equal clocks with steady pins: the next ones are equal too, up to the end of a countdown. Skip them.
+        ahead = min(still(lane)[1] for lane in lanes)
+        if ahead < 4 or pins != (uo, line) or chip.s1 != chip.s2 or (data and len(host.to_lane) < 3):
+            before = None
+            continue
+        now = [still(lane)[0] for lane in lanes]
+        if now != before:
+            before = now
+            continue
+        ahead = min(ahead, clocks - 1 - t, 901 - left if idle else ahead)
+        t, left, before = t + ahead, left + ahead if idle else left, None
+        for lane in lanes:
+            lane.left -= ahead if lane.cell in ("first", "second") else 0
+            lane.mcount = lane.mcount + ahead & 0xfff if lane.opendrain else 0
+            if lane.late:
+                lane.late[0] -= ahead
+        for bits in seen.values():
+            bits += bits[-1:] * ahead
+        if left > 900:
             break
     t1, t2 = program.lanes[first].cfg & 0xfff, program.lanes[first].cfg >> 16 & 0xfff
     try:
