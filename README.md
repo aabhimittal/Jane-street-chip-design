@@ -13,7 +13,8 @@ An entry for the [Jane Street protocol emulator ASIC competition](https://blog.j
 for Tiny Tapeout's IHP 130 nm shuttle. **It has been simulated and proved, never built or measured.**
 
 - **[Try it in your browser](https://splice-chip-demo.vercel.app)** ([same demo on Hugging Face](https://huggingface.co/spaces/abhimittal/splice-chip-demo)):
-  change a sensor's reading in flight, then edit and run chip programs on the clock-by-clock model
+  move a thermometer and watch the chip replace or limit its reading in flight, keep a flash chip from being erased, light
+  LEDs, and step through every program with each instruction explained in English
 - [Programming guide and instruction set](docs/isa.md)
 - [Example programs](programs), [assembler](tools/asm.py), [tests](test/README.md), [proofs](formal)
 
@@ -84,8 +85,11 @@ command:
 | WS2812 LED strip | 1 | 7 | sigrok |
 | 1-Wire controller, reading a sensor's serial number | 1 | 21 | sigrok, device model written for this project |
 | **Inline** SPI sensor, CRC-8 | 2 | 19 | sigrok and a gapless controller written for this project |
+| **Inline** SPI limiter: a reading cannot leave a set range, CRC-8 | 2 | 121 at most | sigrok and the same controller |
+| **Inline** SPI flash guard: "write enable" arrives as "write disable" | 1 | 17 | sigrok, flash model written for this project |
 | **Inline** I2C sensor, CRC-8 | 2 | 27 | `cocotbext-i2c`, sigrok |
 | **Inline** Modbus over UART (8N1), CRC-16 | 1 | 46 | `cocotbext-uart`, sigrok |
+| DMX512, MDIO writes, PS/2 keyboard, I2S audio, [written by an AI model](#can-someone-else-program-it) | 1 each | see [`by_ai`](programs/by_ai) | sigrok |
 
 Not covered: CAN error frames, USB control transfers and therefore enumeration, Ethernet.
 
@@ -93,6 +97,42 @@ Not covered: CAN error frames, USB control transfers and therefore enumeration, 
 hardware changed for them. Neither looks like the serial buses the chip was built around: one codes bits as pulse widths,
 the other as time slots on a single open-drain wire. They run on the final gates all the same. JTAG and SWD also needed
 no change to the lanes. CAN and USB did: they led to three changes while the design was still open.
+
+**Two uses it was not designed for.** Both came last, again without touching the hardware:
+
+- *Limiting a number while it is still arriving.* The chip has to send the first bit of a reading before it knows the
+  rest, so how can it tell that the number will be too high? The way you find a word in a dictionary: compare letter by
+  letter, and the first difference decides. While the bits equal those of a limit, the smaller (or larger) one goes out.
+  After the first difference every bit is copied, from the line or from the limit. `tools/limit.py LOW HIGH` writes the
+  program. The controller behind it gets no reading outside the range, whatever the sensor says.
+- *Guarding a flash chip.* A flash erases and programs only after the command "write enable", 06. Forcing one bit turns it
+  into 04, "write disable". Reading works as before. `programs/flash_guard.s` covers flashes used on one data line that
+  follow this common command set; a flash that also accepts 50 for its status register is not covered for that register.
+
+### Can someone else program it?
+
+A flexible chip is of little use if only its author can program it. So AI models that had never seen the chip got
+[the programming guide](docs/isa.md), two example programs and a description of a new protocol: no hardware, no model, no
+tests. After a wrong answer they saw what sigrok read from the pins, and could try again.
+
+| Protocol | Nemotron 3 Ultra | Qwen4 35B |
+|---|---|---|
+| DMX512, stage lighting | works, 1st try | works, 1st try |
+| MDIO, control of an Ethernet PHY | works, 3rd try | no answer |
+| PS/2 keyboard | works, 3rd try | no answer |
+| I2S, digital audio | 5 wrong tries; with the corrected guide it works, 4th try | no answer |
+| LIN, car bus with a computed checksum | 5 wrong tries, 10 more with the corrected guide | no answer |
+
+"No answer" means no program within ten minutes, five times in a row; one of those twenty tries ended with a broken
+connection. Left out is a first run that our script cut short after two wrong PS/2 tries and one wrong I2S try.
+
+The failures were worth more than the successes. The guide never said that registers hold 8 bits and that `add` drops the
+carry, so the first LIN programs looked for a carry that cannot be there. It says so now, and later programs computed the
+checksum correctly. Two of them failed only because they began a frame before the host had supplied its bytes, which our
+first feedback did not make clear; a last run with better feedback failed as well. LIN does fit the chip: a program of our
+own with 54 instructions passes the same check. Two models and five protocols are an anecdote, not a benchmark.
+
+The programs that work are in [`programs/by_ai`](programs/by_ai), unedited, and run on the Verilog in `test/test_guide.py`.
 
 ## Verification
 
@@ -112,6 +152,7 @@ perfectly. sigrok reported an unknown packet.
 | The outgoing checksum is valid exactly when the incoming one was | every edit, frame length, start value and polynomial up to 32 bits, on lines without stuffing or line coding, also with bits in between that the checksum does not cover |
 | The two halves of a cut I2C line never hold each other low and no echo circulates | every input, with the shortest waiting time the guide allows, a rise time of 12 clocks and clean edges. One clock less fails |
 | An open-drain pin is never driven high | the whole chip, every state |
+| The limiter sends the number, the low limit or the high limit, whichever is right | every number, every pair of limits, every width. [`formal/limiter.py`](formal/limiter.py) walks the eight states that comparing can be in, instead of trying 2^48 combinations; it also checks 3,005 finished programs that way. This one is about the programs, not the Verilog |
 
 A `cover` run shows that the checksum proof is not empty, and breaking the design on purpose makes each proof fail.
 
@@ -147,7 +188,7 @@ Built with the Tiny Tapeout flow on 8x4 tiles, half full: 28,683 cells and eight
 | Setup time to spare, at 62.5 MHz | 0.8 ns slow corner (1.08 V, 125 °C), 5.3 ns typical |
 | Hold time to spare | 0.10 ns fast corner (1.32 V, -40 °C), 0.27 ns typical |
 | Tiny Tapeout precheck | passes |
-| Protocol tests on the final gates, without wire delays | all 46 pass, whether flip-flops power up as 0, as 1 or as a random mix |
+| Protocol tests on the final gates, without wire delays | all 55 pass, whether flip-flops power up as 0, as 1 or as a random mix |
 
 Not perfect: 54 pins see slower edges and 20 cells drive more load than the library recommends. 48 of those pins are
 SRAM data inputs, which are steady long before they are used.
@@ -172,6 +213,7 @@ space between cells solved it.
     pip install -r test/requirements.txt        # and Icarus Verilog, sigrok-cli
     make -C test
     python3 tools/asm.py programs/uart.s        # the words to send to the chip
+    python3 tools/limit.py 0x3b14 0xbe40        # a program that keeps a reading between two limits
     cd formal && sby -f splice.sby              # OSS CAD Suite
 
 ## Earlier work

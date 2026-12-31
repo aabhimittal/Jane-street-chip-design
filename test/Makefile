@@ -53,7 +53,7 @@ VERILOG_SOURCES += $(CURDIR)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES ?= test,test_protocols,test_inline,test_debug,test_can,test_usb,test_later
+COCOTB_TEST_MODULES ?= test,test_protocols,test_inline,test_debug,test_can,test_usb,test_later,test_guide
 
 # The memory model stops when a setting is wrong; without -n the simulator would just carry on
 SIM_ARGS += -n

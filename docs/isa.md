@@ -56,6 +56,9 @@ is high. An instruction that ended early sets `to` and leaves the edit off; a co
 
 ### The others
 
+The registers `sr`, `x` and `y` hold 8 bits. `add` drops the carry, and no flag tells that there was one. `match` compares
+unsigned numbers.
+
 | Instruction | Effect |
 |---|---|
 | `wait low\|high\|fall\|rise\|edge a\|b\|e [align] [to=n]` | waits for a level or an edge. `align` starts a new cell at that moment. After n cells (1 to 63) it gives up and sets `to` |
@@ -93,7 +96,7 @@ Actions are numbered as in the table above: pass flip zero one shift xshift crc 
 | `.lane n` | the code that follows belongs to lane n |
 | `.equ NAME value`, `.clock hz` | a constant; the chip clock, 60 MHz unless given |
 | `.rate bps [sample %]`, `.half t1 t2` | cell timing from a bit rate or in clocks, 2 to 4096 each |
-| `.poly width value` | checksum polynomial, 1 to 32 bits |
+| `.poly width value` | checksum polynomial, 1 to 32 bits, written without its highest term: `.poly 8 0x31` is x⁸+x⁵+x⁴+1, `.poly 1 1` a parity bit |
 | `.in a= b= e=` | input selection: `ui3` to `ui7`, `uio0` to `uio7`, `zero`, `flag1` and `flag2` (`fl` of lane n^1 and n^2) |
 | `.pin uo1=d uio0=d:od` | routes `d`, `c`, `x` or `low` to a pin. `uio` pins: always driven, `:oe` only while `oe` is 1, `:od` only ever pulled low |
 | `.cfg flags` | see below |
